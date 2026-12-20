@@ -246,6 +246,18 @@ td.n.strong { font-weight: 700; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .kv { display: flex; gap: 4px 20px; flex-wrap: wrap; font-size: 15px; color: var(--muted); }
 .kv b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sucard { border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-block: 10px; background: var(--surface); }
+.sucard.done { border-color: var(--accent); }
+.suhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-block-end: 8px; }
+.sugrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.sugrid .full { grid-column: 1 / -1; }
+.sucap { font-size: 14px; color: var(--muted); margin-block-start: 4px; }
+.asbar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-block: 8px; }
+.asbar > i { display: block; height: 100%; background: var(--accent); }
+.ashist { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-block: 4px; }
+.asform { border-top: 1px dashed var(--line); margin-block-start: 10px; padding-block-start: 10px; }
+.sutot { font-size: 14px; color: var(--muted); margin-block: 8px 6px; font-variant-numeric: tabular-nums; }
+.pxrow { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 8px; align-items: center; margin-block: 6px; }
 .panel { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .panel form { gap: 10px; }
 .panel h4 { margin: 0; font-size: 15px; font-weight: 600; }
@@ -347,6 +359,59 @@ header.top .mini { margin-inline-start: auto; }
   </section>
   <nav class="views" id="views" aria-label="صفحات المشروع"></nav>
   <div id="migBanner"></div>
+
+  <!-- ======== إعداد البداية ======== -->
+  <div class="view" id="v_setup" hidden>
+    <section class="card" aria-labelledby="su1">
+      <h2 id="su1">جرد البداية</h2>
+      <p class="hint">اكتب الكمية الفعلية الموجودة عندك من كل صنف في كل مخزن، وصحّح تكلفة الوحدة لو احتجت (مثلًا بعد إضافة نصيب التوصيل). هذه الشاشة لا تغيّر الخزينة ولا الربح. اختر المشروع، ثم اضغط «حفظ» عند الصنف، أو «حفظ كل ما كتبته» في آخر الصفحة.</p>
+      <div class="tabs" id="suActs" role="group" aria-label="اختيار المشروع"></div>
+      <section class="tiles" id="suTiles" aria-label="ملخص الجرد"></section>
+      <p class="msg" id="suMsg" role="status"></p>
+    </section>
+    <section class="card" aria-labelledby="su2">
+      <h2 id="su2">الخامات</h2>
+      <div id="suMats"></div>
+    </section>
+    <section class="card" aria-labelledby="su3">
+      <h2 id="su3">المنتجات الجاهزة</h2>
+      <p class="hint">تكلفة القطعة هنا تُحسب من تركيبة المنتج وتكلفة خاماته، فاضبط تكلفة الخامات أولًا.</p>
+      <div id="suProds"></div>
+    </section>
+    <div class="btns"><button type="button" class="btn primary" id="suSaveAll">حفظ كل ما كتبته</button></div>
+  </div>
+
+  <!-- ======== الأصول ======== -->
+  <div class="view" id="v_assets" hidden>
+    <section class="card" aria-labelledby="as1">
+      <h2 id="as1">سجل الأصول</h2>
+      <p class="hint">الأصول هي المعدات التي تستعملها مدة طويلة (مسدس التغليف، الميزان، الجردل…). تُسجَّل بثمنها كاملًا في المؤسسة، ولو كانت مشتركة بين مشروعين فلا تقسمها نصفين. هذه الصفحة لا تغيّر الخزينة ولا الربح.</p>
+      <section class="tiles" id="asTiles" aria-label="ملخص الأصول"></section>
+    </section>
+    <section class="card" aria-labelledby="as2">
+      <h2 id="as2">إضافة أصل</h2>
+      <form id="asForm" autocomplete="off">
+        <div class="field"><label for="asName">اسم الأصل</label><input id="asName" type="text" maxlength="80" placeholder="مثال: مسدس تغليف"></div>
+        <div class="field"><label for="asPrice">الثمن كاملًا (ج.م)</label><input id="asPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        <div class="field"><label for="asDate">تاريخ الشراء</label><input id="asDate" type="date"></div>
+        <div class="field"><label for="asFor">يخص</label><select id="asFor"></select></div>
+        <div class="field"><label for="asNote">ملاحظة (اختياري)</label><input id="asNote" type="text" maxlength="120"></div>
+        <button type="submit" class="btn primary">أضف الأصل</button>
+        <p id="asMsg" class="msg" role="status"></p>
+      </form>
+      <p class="hint">لو اشتريت أصلًا جديدًا الآن: سجّل الدفع في الخزينة بنوع «شراء معدات أو أصول»، وسجّله هنا أيضًا. والأصول القديمة سجّلها هنا فقط.</p>
+    </section>
+    <section class="card" aria-labelledby="as3">
+      <h2 id="as3">الأصول الحالية</h2>
+      <p class="msg" id="asListMsg" role="status"></p>
+      <div id="asList"></div>
+      <p class="empty" id="asEmpty" hidden>لا توجد أصول مسجّلة بعد.</p>
+    </section>
+    <section class="card" aria-labelledby="as4" id="asGoneCard" hidden>
+      <h2 id="as4">أصول انتهت (باظت أو ضاعت أو استُهلكت)</h2>
+      <div id="asGone"></div>
+    </section>
+  </div>
 
   <!-- ======== المؤسسة ======== -->
   <div class="view" id="v_org" hidden>
@@ -460,6 +525,8 @@ header.top .mini { margin-inline-start: auto; }
             <div class="field"><label for="purPrice">سعر الوحدة (ج.م)</label><input id="purPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
             <div class="field"><label for="purTotal">الإجمالي (ج.م)</label><input id="purTotal" type="text" readonly tabindex="-1"></div>
           </div>
+          <div id="purX"></div>
+          <datalist id="pxNames"><option value="نقل"><option value="تحليل"><option value="شحن"><option value="تفريغ"><option value="عمولة"><option value="تخزين"></datalist>
           <p class="hint" id="purHint" aria-live="polite"></p>
           <div class="field" id="purWhF" hidden><label for="purWh">تُضاف الكمية إلى مخزن</label><select id="purWh"></select></div>
           <button type="submit" class="btn primary">سجّل الشراء</button>
@@ -586,16 +653,19 @@ header.top .mini { margin-inline-start: auto; }
         <h2 id="wh1">تسجيل هالك</h2>
         <form id="wForm" autocomplete="off">
           <div class="field"><label for="wDate">التاريخ</label><input id="wDate" type="date"></div>
+          <div class="field"><label for="wType">النوع</label><select id="wType"><option value="damage">تالف أو ضايع</option><option value="sample">عينة أو هدية (تسويق)</option></select></div>
           <div class="field"><label for="wItem">الصنف</label><select id="wItem"></select></div>
           <div class="field" id="wWhF" hidden><label for="wWh">من مخزن</label><select id="wWh"></select></div>
           <p class="hint" id="wHint" aria-live="polite"></p>
-          <div class="field"><label for="wQty">الكمية التالفة</label><input id="wQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
-          <div class="field"><label for="wReason">سبب الهالك</label><input id="wReason" type="text" maxlength="100" list="reasons" placeholder="مثال: تلف أثناء التخزين"></div>
+          <div class="field"><label for="wQty" id="wQtyL">الكمية التالفة</label><input id="wQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          <div class="field"><label for="wReason" id="wReasonL">سبب الهالك</label><input id="wReason" type="text" maxlength="100" list="reasons" placeholder="مثال: تلف أثناء التخزين"></div>
           <datalist id="reasons"></datalist>
+          <div class="field"><label for="wCarry">مين يتحمّل التكلفة؟</label><select id="wCarry"><option value="stock">باقي الكمية من نفس الصنف (ترتفع تكلفتها)</option><option value="profit">خسارة من الربح</option></select></div>
+          <div class="hint" id="wPlan" aria-live="polite"></div>
           <button type="submit" class="btn primary">سجّل الهالك</button>
           <p id="wMsg" class="msg" role="status"></p>
         </form>
-        <p class="hint">تُخصم الكمية من المخزن تلقائيًا.</p>
+        <p class="hint">تُخصم الكمية من المخزن تلقائيًا. «تالف أو ضايع» و«عينة أو هدية» يظهران في الربح سطرين منفصلين. لو كانت الهدية لشخصك لا للشغل، سجّلها سحبًا شخصيًا من الخزينة بدل الهالك. وأي عينة تُعطى مع عملية بيع تُسجَّل من «الإضافات» في المبيعات.</p>
       </section>
       <section class="card" aria-labelledby="wh2">
         <h2 id="wh2">سجل الهالك</h2>
@@ -606,7 +676,7 @@ header.top .mini { margin-inline-start: auto; }
     </div>
     <section class="card" aria-labelledby="wh3">
       <h2 id="wh3">معامل الهالك وتكلفة الوحدة بعده</h2>
-      <p class="hint">للخامة: معامل الهالك = الهالك ÷ المشتريات. للمنتج: الهالك ÷ المُنتَج. تكلفة الوحدة بعد الهالك = تكلفة الوحدة ÷ (1 − معامل الهالك).</p>
+      <p class="hint">للخامة: معامل الهالك = الهالك ÷ المشتريات. للمنتج: الهالك ÷ المُنتَج. تكلفة الوحدة المعروضة تشمل بالفعل الهالك الذي وُزّعت تكلفته على الباقي. «التكلفة بعد الهالك» تحسب فقط الهالك الذي خُصم من الربح: تكلفة الوحدة ÷ (1 − معامل ذلك الهالك).</p>
       <div class="tbl-wrap"><table id="wStatTbl"></table></div>
       <p class="empty" id="wStatEmpty" hidden>تظهر هنا الأصناف التي سُجّل لها هالك.</p>
     </section>
@@ -1062,13 +1132,14 @@ document.documentElement.lang = "ar";
   "use strict";
   var HOSTED = !!window.__oliveHosted;
   /* two rows of tabs: pages of the whole organization (shared by every project) and pages of one project */
-  var ORG_VIEWS = [["org", "المؤسسة"], ["bundles", "الباقات"], ["customers", "العملاء"], ["mkt", "التسويق بالعمولة"], ["contacts", "جهات الاتصال"]];
+  var ORG_VIEWS = [["org", "المؤسسة"], ["setup", "إعداد البداية"], ["assets", "الأصول"], ["bundles", "الباقات"], ["customers", "العملاء"], ["mkt", "التسويق بالعمولة"], ["contacts", "جهات الاتصال"]];
   if (HOSTED) ORG_VIEWS.push(["files", "الملفات والصور"]);
   ORG_VIEWS.push(["notes", "الملاحظات"]);
   var PROJ_VIEWS = [["treasury", "الخزينة"], ["purchases", "المشتريات"], ["stock", "المخزن"], ["production", "الإنتاج"], ["waste", "الهالك"], ["sales", "المبيعات"], ["profit", "صافي الربح"]];
   var VIEWS = ORG_VIEWS.concat(PROJ_VIEWS);
   function orgLevel(v) { var w = v || state.view; return ORG_VIEWS.some(function (x) { return x[0] === w; }); }
   var UNITS = ["كجم", "جرام", "لتر", "متر", "قطعة", "علبة", "لوح", "كرتونة"];
+  var SAMPLE_REASONS = ["عينة لعميل جديد", "عينة لتاجر", "هدية تعريف بالمنتج", "هدية مناسبة"];
   var REASONS = ["تلف أثناء التخزين", "انتهاء صلاحية", "كسر", "عيب تصنيع", "فاقد أثناء التصنيع", "سوء نقل"];
   var now = new Date();
   var state = { docs: [], loaded: false, mode: "connecting", view: "treasury", filter: "all", confirmId: null, openMat: null, editProd: null, migrate: null, migrating: false, migMsg: "", migDone: 0, importPending: null, importing: false, importMsg: "", importDone: 0, cq: "", ccat: "all", editC: null, fq: "", fcat: "all", openF: null, vEdit: false, pending: null, swh: "all", fromWh: "main", toWh: "main", renWh: null, act: "main", actForm: null, newAct: null, tgen: false, viewTouched: false, nq: "", ncat: "all", nscope: "all", editN: null, nOpen: {}, nBase: "", nWant: "", nCancelAsk: false, minMat: null, minProd: null, prodSkip: {}, prodOpen: {}, sx: [], sxOk: null, sxSig: "", sxAct: "" };
@@ -1329,8 +1400,15 @@ document.documentElement.lang = "ar";
     });
     return { lines: lines, short: lines.some(function (l) { return l.short; }) };
   }
+  /* waste records: loss = value of the lost goods; lossProfit = the part charged to profit now (the rest was spread over
+     the remaining stock of the same item / the components, see `spread`). Older records have no lossProfit: all of it is profit. */
+  function wLossProfit(w) { return w.lossProfit === undefined ? (Number(w.loss) || 0) : (Number(w.lossProfit) || 0); }
+  function wIsSample(w) { return w.wtype === "sample"; }
+  function wSpread(w) { return Array.isArray(w.spread) ? w.spread : []; }
   function itemStats(target, id) {
-    var wasted = sumBy(K("waste").filter(function (x) { return x.target === target && x.itemId === id; }), function (x) { return x.qty; });
+    var wl = K("waste").filter(function (x) { return x.target === target && x.itemId === id; });
+    var wasted = sumBy(wl, function (x) { return x.qty; });
+    var wastedFree = sumBy(wl.filter(function (x) { return !wSpread(x).length; }), function (x) { return x.qty; });
     var item, base, unitCost;
     if (target === "material") {
       item = matById(id);
@@ -1342,7 +1420,8 @@ document.documentElement.lang = "ar";
       unitCost = item ? prodCost(item).unit : 0;
     }
     var coef = base > 0 ? wasted / base : null;
-    var after = coef != null && coef < 1 ? unitCost / (1 - coef) : null;
+    var coefFree = base > 0 ? wastedFree / base : null;
+    var after = coefFree != null && coefFree > 0 && coefFree < 1 ? unitCost / (1 - coefFree) : null;
     return { item: item, base: r3(base), wasted: r3(wasted), coef: coef, unitCost: unitCost, after: after };
   }
 
@@ -1461,12 +1540,27 @@ document.documentElement.lang = "ar";
       if (s.gifts && s.gifts.length) return "تم حذف البيع وأُرجعت الهدية إلى مخزنها وأُلغيت حركاتها في الخزينة.";
     },
     waste: async function (w) {
-      var item = w.target === "material" ? matById(w.itemId) : prodById(w.itemId);
-      if (item) await patch(item, addAt(item, w.wh, Number(w.qty)));
+      var item = w.target === "material" ? matById(w.itemId) : prodById(w.itemId), sp = wSpread(w), qty = Number(w.qty) || 0;
+      if (item) {
+        var f = addAt(item, w.wh, qty);
+        if (w.target === "material" && sp.length) {
+          /* the carried cost goes back to the restored units: the stock value stays, the quantity grows */
+          var Q = Number(item.qty) || 0, U = Number(item.unitCost) || 0;
+          if (Q > 1e-9) f.unitCost = r4(Q * U / (Q + qty));
+        }
+        await patch(item, f);
+      }
+      if (w.target === "product") {
+        for (var si = 0; si < sp.length; si++) {
+          var mm = matById(sp[si].m), Qm = mm ? Number(mm.qty) || 0 : 0;
+          if (mm && Qm > 1e-9) await patch(mm, { unitCost: r4(Math.max(0, (Qm * (Number(mm.unitCost) || 0) - (Number(sp[si].amount) || 0)) / Qm)) });
+        }
+      }
       await remove(w);
+      if (sp.length) return "تم حذف الهالك وأُعيدت الكمية إلى المخزن، وأُزيلت تكلفته من الباقي.";
     },
     activity: async function (a) {
-      var inUse = state.docs.filter(function (d) { return d.act === a.id && d.kind !== "contact" && d.kind !== "note" && d.kind !== "seller"; }).length;
+      var inUse = state.docs.filter(function (d) { return d.act === a.id && d.kind !== "contact" && d.kind !== "note" && d.kind !== "seller"; }).length + KA("asset").filter(function (x) { return x.forAct === a.id; }).length;
       if (inUse) throw biz("لا يمكن حذف مشروع «" + a.name + "» لأن فيه " + inUse + " سجلًا (خامات أو مشتريات أو مبيعات أو حركات خزينة أو ملفات…). احذف سجلاته أولًا.");
       await remove(a);
       return "تم حذف المشروع.";
@@ -1778,7 +1872,7 @@ document.documentElement.lang = "ar";
         box.appendChild(h("div", { class: "party", text: "لن ينتقل (يبقى في النسخة القديمة)" }));
         box.appendChild(h("div", { class: "meta", text: sk.join("، ") }));
       }
-      if (KA("material").length || KA("product").length) box.appendChild(h("p", { class: "msg err", text: "تنبيه: في هذه النسخة أصناف مسجلة بالفعل. النقل لا يمسحها ويضيف بجانبها." }));
+      if (p.had) box.appendChild(h("p", { class: "msg err", text: "تنبيه: في هذه النسخة أصناف مسجلة بالفعل. النقل لا يمسحها ويضيف بجانبها." }));
       var ok = h("button", { type: "button", class: "btn primary", text: SD.busy ? "جارٍ النقل…" : "تأكيد النقل", onclick: runStart });
       if (SD.busy) ok.disabled = true;
       box.appendChild(h("div", { class: "btns" }, ok, SD.busy ? null : h("button", { type: "button", class: "btn", text: "إلغاء", onclick: function () { SD.plan = null; SD.msg = ""; renderStart(); } })));
@@ -1803,9 +1897,147 @@ document.documentElement.lang = "ar";
     try {
       var plan = buildStartPlan(JSON.parse(await f.text()));
       if (!plan || !plan.items.length) throw new Error("bad");
-      SD.plan = plan; SD.msg = ""; SD.bad = false;
+      plan.had = KA("material").length + KA("product").length > 0; SD.plan = plan; SD.msg = ""; SD.bad = false;
     } catch (e) { SD.plan = null; SD.msg = "الملف ليس نسخة احتياطية صالحة من تطبيق قوافل تغلب."; SD.bad = true; }
     renderStart();
+  });
+
+  /* ---------- extra amounts typed together with a purchase (transport, analysis...) ----------
+     They leave the treasury, are saved on the purchase (same shape as the "shipment costs" added later from the edit panel)
+     and are loaded onto the item's unit cost. */
+  var PX = [];
+  function purXRead() {
+    var list = [], total = 0, date = $("purDate").value;
+    for (var i = 0; i < PX.length; i++) {
+      var l = String(PX[i].label || "").trim(), raw = String(PX[i].amount == null ? "" : PX[i].amount).trim(), a = parseFloat(raw);
+      if (!l && raw === "") continue;
+      if (!l) return { err: "اكتب نوع المبلغ الإضافي (مثل: نقل)." };
+      if (!(a > 0)) return { err: "اكتب مبلغًا أكبر من صفر أمام «" + l + "»." };
+      var amt = r2(a);
+      list.push({ id: "x" + Date.now() + Math.random().toString(36).slice(2, 6) + i, label: l, amount: amt, date: date });
+      total += amt;
+    }
+    return { list: list, total: r2(total), err: "" };
+  }
+  function syncPurX() {
+    var el = $("purXSum"); if (!el) return;
+    var q = parseFloat($("purQty").value) || 0, p = parseFloat($("purPrice").value) || 0, x = purXRead();
+    var t = x.err ? 0 : x.total;
+    el.textContent = t > 0 && q > 0 ? "مع الإضافات: الإجمالي " + money(r2(q * p + t)) + " · سعر الوحدة الفعلي " + money(r4((q * p + t) / q)) + ". الإضافات تُخصم من الخزينة وتُضاف على تكلفة الصنف." : "";
+  }
+  function drawPurX() {
+    var box = $("purX"); box.textContent = "";
+    PX.forEach(function (x, i) {
+      var li = h("input", { type: "text", maxlength: "40", list: "pxNames", placeholder: "نوع المبلغ (مثال: نقل)", "aria-label": "نوع المبلغ الإضافي" }), ai = numInput("");
+      li.value = x.label || ""; ai.value = x.amount == null ? "" : x.amount; ai.placeholder = "المبلغ"; ai.setAttribute("aria-label", "المبلغ الإضافي (ج.م)");
+      li.addEventListener("input", function () { x.label = li.value; syncPurX(); });
+      ai.addEventListener("input", function () { x.amount = ai.value; syncPurX(); });
+      box.appendChild(h("div", { class: "pxrow" }, li, ai, h("button", { type: "button", class: "mini", text: "✕", "aria-label": "حذف هذا المبلغ", onclick: function () { PX.splice(i, 1); drawPurX(); } })));
+    });
+    box.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "mini", text: PX.length ? "＋ مبلغ إضافي آخر" : "＋ مبلغ إضافي على هذا الشراء (نقل، تحليل…)", onclick: function () { PX.push({ label: "", amount: "" }); drawPurX(); } })));
+    box.appendChild(h("p", { class: "hint", id: "purXSum", "aria-live": "polite" }));
+    syncPurX();
+  }
+  drawPurX();
+
+  /* ---------- opening count («جرد البداية»): one page to type the real quantity of every item in every warehouse ----------
+     It works on the project that is open (its warehouses, its items). It only changes quantities and unit costs:
+     no treasury entry, no profit. Typed values are kept as drafts so a refresh never wipes them. */
+  var SU = { drafts: {}, msg: "", bad: false, busy: false };
+  function suShown(it) {
+    var dr = SU.drafts[it.id], q = {}, isMat = it.kind === "material";
+    WHS().forEach(function (w) { q[w.id] = dr && dr.q[w.id] != null ? dr.q[w.id] : (it.counted ? String(whQty(it, w.id)) : ""); });
+    return { cost: dr && dr.cost != null ? dr.cost : (isMat ? String(it.unitCost == null ? "" : it.unitCost) : ""), q: q };
+  }
+  function suPlan(it) {
+    var v = suShown(it), isMat = it.kind === "material", f = stockField(it), b = {}, tot = 0, bad = "";
+    WHS().forEach(function (w) {
+      var raw = String(v.q[w.id] == null ? "" : v.q[w.id]).trim(), n = raw === "" ? 0 : parseFloat(raw);
+      if (!(n >= 0)) { bad = "اكتب رقمًا صحيحًا في كمية «" + whName(w.id) + "»."; n = 0; }
+      b[w.id] = r3(n); tot += b[w.id];
+    });
+    if (bad) return { err: bad };
+    var out = {}; out[f] = r3(tot);
+    if (Array.isArray(it.locs) || Object.keys(b).length > 1) out.locs = locsFrom(b);
+    if (isMat) {
+      var c = parseFloat(v.cost);
+      if (!(c >= 0)) return { err: "اكتب تكلفة الوحدة." };
+      out.unitCost = r4(c);
+    }
+    out.counted = true;
+    return { fields: out, total: out[f] };
+  }
+  async function suSaveItems(items) {
+    var plans = items.map(function (it) { return { it: it, P: suPlan(it) }; });
+    for (var i = 0; i < plans.length; i++) if (plans[i].P.err) throw biz("«" + plans[i].it.name + "»: " + plans[i].P.err);
+    for (var j = 0; j < plans.length; j++) { await patch(plans[j].it, plans[j].P.fields); delete SU.drafts[plans[j].it.id]; }
+    return plans.length;
+  }
+  async function suRun(items, okText) {
+    if (SU.busy) return;
+    SU.busy = true; SU.msg = ""; SU.bad = false;
+    try { var n = await suSaveItems(items); SU.msg = okText(n); }
+    catch (err) { SU.msg = errText(err); SU.bad = true; }
+    SU.busy = false; renderSetup();
+  }
+  function suCard(it) {
+    var isMat = it.kind === "material", f = stockField(it), unit = isMat ? (it.unit || "") : "قطعة", v = suShown(it), whs = WHS();
+    var card = h("div", { class: "sucard" + (it.counted ? " done" : "") });
+    card.appendChild(h("div", { class: "suhead" }, h("b", { text: it.name }), h("span", { class: "pill" + (it.counted ? " paid" : " low"), text: it.counted ? "✓ تم الجرد: " + qf(it[f]) + " " + unit : "لم يُجرد" })));
+    var grid = h("div", { class: "sugrid" }), costIn = null, ins = {};
+    var tot = h("div", { class: "sutot" });
+    function track() {
+      var d = { cost: costIn ? costIn.value : null, q: {} }, sum = 0;
+      whs.forEach(function (w) { d.q[w.id] = ins[w.id].value; sum += parseFloat(ins[w.id].value) || 0; });
+      SU.drafts[it.id] = d;
+      tot.textContent = "المجموع: " + qf(r3(sum)) + " " + unit + (isMat && costIn && parseFloat(costIn.value) >= 0 ? " · القيمة " + money(r2(sum * parseFloat(costIn.value))) : "");
+      var n = $("suSaveAll"); if (n) syncSuAll();
+    }
+    if (isMat) { costIn = numInput(v.cost); costIn.placeholder = "0"; costIn.addEventListener("input", track); var cf = field("تكلفة الوحدة (ج.م)", costIn); cf.className += " full"; grid.appendChild(cf); }
+    grid.appendChild(h("div", { class: "sucap full", text: "الكمية الفعلية (" + unit + ") في كل مخزن:" }));
+    whs.forEach(function (w) {
+      var inp = numInput(v.q[w.id]); inp.placeholder = "0"; inp.addEventListener("input", track); ins[w.id] = inp;
+      grid.appendChild(field(w.name, inp));
+    });
+    card.appendChild(grid);
+    var sum0 = 0; whs.forEach(function (w) { sum0 += parseFloat(v.q[w.id]) || 0; });
+    tot.textContent = "المجموع: " + qf(r3(sum0)) + " " + unit + (isMat ? " · القيمة " + money(r2(sum0 * (parseFloat(v.cost) || 0))) : " · تكلفة القطعة من التركيبة " + money(prodCost(it).unit));
+    card.appendChild(tot);
+    card.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "mini", text: "حفظ", onclick: function () { suRun([it], function () { return "تم حفظ «" + it.name + "»."; }); } })));
+    return card;
+  }
+  function suDirty() { return MATS().concat(PRODS()).filter(function (it) { return SU.drafts[it.id]; }); }
+  function syncSuAll() {
+    var n = suDirty().length, b = $("suSaveAll");
+    b.textContent = "حفظ كل ما كتبته (" + n + ")";
+    b.disabled = n === 0 || SU.busy;
+  }
+  function renderSetup() {
+    var mats = MATS(), prods = PRODS(), all = mats.concat(prods), ch = $("suActs");
+    ch.textContent = "";
+    ACTS().forEach(function (a) {
+      ch.appendChild(h("button", { type: "button", class: "tab", "aria-pressed": String(state.act === a.id), text: a.name, onclick: function () { if (state.act !== a.id) { switchAct(a.id); SU.msg = ""; } render(); } }));
+    });
+    var t = $("suTiles"); t.textContent = "";
+    var done = all.filter(function (x) { return x.counted; }).length;
+    tileTo(t, "تم جرده", done + " من " + all.length, done === all.length && all.length ? "pos" : "", "في مشروع «" + actName(state.act) + "»");
+    tileTo(t, "قيمة الخامات", money(sumBy(mats, function (m) { return (Number(m.qty) || 0) * (Number(m.unitCost) || 0); })), "", "الكمية × تكلفة الوحدة");
+    tileTo(t, "قيمة المنتجات الجاهزة", money(sumBy(prods, function (p) { return (Number(p.stock) || 0) * prodCost(p).unit; })), "", "بتكلفة التركيبة");
+    var m = $("suMsg"); m.textContent = SU.msg; m.className = "msg" + (SU.bad ? " err" : "");
+    syncSuAll();
+    var ae = document.activeElement;
+    if (ae && ae.tagName === "INPUT" && $("v_setup").contains(ae)) return;   /* never redraw while typing */
+    var lm = $("suMats"), lp = $("suProds"); lm.textContent = ""; lp.textContent = "";
+    if (!state.loaded) { lm.appendChild(h("p", { class: "empty", text: "جارٍ التحميل…" })); return; }
+    if (!mats.length) lm.appendChild(h("p", { class: "empty", text: "لا توجد خامات في هذا المشروع." }));
+    mats.forEach(function (x) { lm.appendChild(suCard(x)); });
+    if (!prods.length) lp.appendChild(h("p", { class: "empty", text: "لا توجد منتجات في هذا المشروع." }));
+    prods.forEach(function (x) { lp.appendChild(suCard(x)); });
+  }
+  $("suSaveAll").addEventListener("click", function () {
+    var items = suDirty();
+    if (!items.length) { SU.msg = "لم تكتب أي كميات جديدة بعد."; SU.bad = true; renderSetup(); return; }
+    suRun(items, function (n) { return "تم حفظ " + n + (n === 1 ? " صنف." : " أصناف."); });
   });
 
   /* ---------- purchases view ---------- */
@@ -1815,6 +2047,7 @@ document.documentElement.lang = "ar";
     if (m) $("purUnit").value = m.unit;
     var q = parseFloat($("purQty").value) || 0, p = parseFloat($("purPrice").value) || 0;
     $("purTotal").value = q > 0 && p > 0 ? fm(r2(q * p)) : "";
+    if (PX) syncPurX();
     $("purHint").textContent = m ? "موجود في المخزن: " + qf(m.qty) + " " + m.unit + " بتكلفة " + money(m.unitCost) + " للوحدة." : (norm(name) ? "صنف جديد: يُضاف إلى المخزن تلقائيًا." : "");
   }
   /* ---------- editing a purchase (price only) + extra costs on one batch ----------
@@ -1985,25 +2218,34 @@ document.documentElement.lang = "ar";
     if (!name) { say("purMsg", "اكتب اسم الصنف.", true); $("purName").focus(); return; }
     if (!(qty > 0)) { say("purMsg", "أدخل كمية أكبر من صفر.", true); $("purQty").focus(); return; }
     if (!(price >= 0)) { say("purMsg", "أدخل سعر الوحدة.", true); $("purPrice").focus(); return; }
+    if (multiWh() && !whById($("purWh").value)) { say("purMsg", "اختر المخزن الذي ستُضاف إليه الكمية.", true); $("purWh").focus(); return; }
+    var xs = purXRead();
+    if (xs.err) { say("purMsg", xs.err, true); return; }
     var total = r2(qty * price), m = matByName(name), unit = m ? m.unit : $("purUnit").value, wh = normWh($("purWh").value);
     try {
       var matId;
       if (m) {
         var newQty = (Number(m.qty) || 0) + qty;
-        var avg = ((Number(m.qty) || 0) * (Number(m.unitCost) || 0) + qty * price) / newQty;
+        var avg = ((Number(m.qty) || 0) * (Number(m.unitCost) || 0) + qty * price + xs.total) / newQty;
         await patch(m, Object.assign(addAt(m, wh, r3(qty)), { unitCost: r4(avg) }));
         matId = m.id;
       } else {
-        var mrec = { kind: "material", name: name, unit: unit, qty: r3(qty), unitCost: r4(price), minQty: 0 };
+        var mrec = { kind: "material", name: name, unit: unit, qty: r3(qty), unitCost: r4(price + xs.total / qty), minQty: 0 };
         if (wh !== MAIN) mrec.locs = [{ q: r3(qty), w: wh }];
         matId = await create(mrec);
       }
       var prec = { kind: "purchase", date: date, name: name, unit: unit, qty: r3(qty), unitPrice: r4(price), total: total, matId: matId };
       if (wh !== MAIN) prec.wh = wh;
+      if (xs.list.length) prec.extras = xs.list;
       var pid = await create(prec);
       await treasuryEntry("expense", total, date, "شراء " + name, qf(qty) + " " + unit + " × " + fm(price), "purchase", pid);
-      $("purName").value = ""; $("purQty").value = ""; $("purPrice").value = ""; syncPur();
-      say("purMsg", "تم الشراء: خُصم " + money(total) + " من الخزينة وأُضيفت الكمية إلى " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + ".", false);
+      for (var xi = 0; xi < xs.list.length; xi++) {   /* each extra amount leaves the treasury on its own line, linked to this purchase (never an operating expense) */
+        var xr = xs.list[xi], xrec = { type: "expense", amount: xr.amount, date: xr.date, party: xr.label + " — " + name, note: "مصروف على شحنة شراء بتاريخ " + dateLabel(date), source: "purchase", refId: pid, xid: xr.id };
+        if (state.act !== MAINACT) xrec.act = state.act;
+        await create(xrec);
+      }
+      $("purName").value = ""; $("purQty").value = ""; $("purPrice").value = ""; $("purWh").value = ""; PX = []; drawPurX(); syncPur();
+      say("purMsg", "تم الشراء: خُصم " + money(total + xs.total) + " من الخزينة" + (xs.total > 0 ? " (منها إضافات " + money(xs.total) + " أُضيفت على تكلفة الصنف)" : "") + " وأُضيفت الكمية إلى " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + ".", false);
       $("purName").focus();
     } catch (err) { say("purMsg", errText(err) + " راجع الخزينة والمخزن قبل إعادة المحاولة.", true); }
   });
@@ -2550,6 +2792,150 @@ document.documentElement.lang = "ar";
     } catch (err) { say("pmsg", errText(err), true); }
   });
 
+  /* ---------- assets register («الأصول») ----------
+     An asset is an organization-level record: {kind:"asset", name, price, date, forAct ("shared" or a project id), note, deps:[...], gone}.
+     Depreciation is a % of the ORIGINAL price and adds up: price 300, 20% -> value 240, then 50% more -> value 90 (30% of its working life left).
+     deps line: {id, date, pct, amount, note, kind:"dep"|"lost"}. When nothing is left the asset is "gone" and moves to the second list.
+     Nothing here touches the treasury or the profit pages; the later partners stage reads these lines to split the loss. */
+  var AS = { open: null, mode: "", d: { pct: "", date: "", note: "" }, confirm: null, timer: 0 };
+  function assetList() { return KA("asset").slice().sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt || 0) - (a.createdAt || 0); }); }
+  function asDeps(a) { return Array.isArray(a.deps) ? a.deps : []; }
+  function asLost(a) { return r2(sumBy(asDeps(a), function (x) { return x.amount; })); }
+  function asLeftPct(a) { return Math.max(0, r4(100 - sumBy(asDeps(a), function (x) { return x.pct; }))); }
+  function asValue(a) { return Math.max(0, r2((Number(a.price) || 0) - asLost(a))); }
+  function asAmount(a, pct) { return Math.abs(pct - asLeftPct(a)) < 1e-9 ? asValue(a) : Math.min(asValue(a), r2((Number(a.price) || 0) * pct / 100)); }
+  function asForName(a) { return !a.forAct || a.forAct === "shared" ? "مشترك بين كل المشاريع" : actName(a.forAct); }
+  function asOpen(a, mode) {
+    AS.open = a.id; AS.mode = mode; AS.confirm = null;
+    AS.d = { pct: "", date: todayISO(), note: "" };
+    say("asListMsg", "", false); renderAssets();
+  }
+  function asPreview(a) {
+    var left = asLeftPct(a);
+    if (AS.mode === "lost") return "ستُسجَّل خسارة " + money(asValue(a)) + " (كل القيمة الباقية) وينتقل الأصل إلى قائمة الأصول المنتهية.";
+    var pct = parseFloat(AS.d.pct);
+    if (!(pct > 0)) return "اكتب نسبة الفساد (من الثمن الأصلي " + money(a.price) + ").";
+    if (pct > left + 1e-9) return "النسبة أكبر من طاقة العمل الباقية (" + qf(left) + "%).";
+    var amt = asAmount(a, pct);
+    return "ستُسجَّل خسارة " + money(amt) + ". تبقى طاقة عمله " + qf(r4(left - pct)) + "% بقيمة " + money(r2(asValue(a) - amt)) + "." + (Math.abs(pct - left) < 1e-9 ? " هذا يستهلكه بالكامل وينتقل إلى قائمة الأصول المنتهية." : "");
+  }
+  async function asSaveDep(a) {
+    var left = asLeftPct(a), lost = AS.mode === "lost", pct = lost ? left : parseFloat(AS.d.pct), date = AS.d.date;
+    if (!(pct > 0)) { say("asListMsg", "اكتب نسبة الفساد (أكبر من صفر).", true); return; }
+    if (pct > left + 1e-9) { say("asListMsg", "النسبة أكبر من طاقة العمل الباقية (" + qf(left) + "%).", true); return; }
+    if (!date) { say("asListMsg", "اختر التاريخ.", true); return; }
+    if (a.date && date < a.date) { say("asListMsg", "تاريخ الإهلاك قبل تاريخ شراء الأصل.", true); return; }
+    var line = { id: "d" + Date.now() + Math.random().toString(36).slice(2, 6), date: date, pct: r4(pct), amount: asAmount(a, pct), note: AS.d.note.trim(), kind: lost ? "lost" : "dep" };
+    try {
+      await patch(a, { deps: asDeps(a).concat([line]), gone: r4(left - pct) <= 1e-9 });
+      AS.open = null; AS.mode = "";
+      renderAssets();
+      say("asListMsg", lost || r4(left - pct) <= 1e-9 ? "تم تسجيل خسارة «" + a.name + "» (" + money(line.amount) + ")." : "تم تسجيل الإهلاك: خسارة " + money(line.amount) + "، وتبقى طاقة عمل «" + a.name + "» " + qf(r4(left - pct)) + "% بقيمة " + money(r2(asValue(a) - line.amount)) + ".", false);
+    } catch (err) { say("asListMsg", errText(err), true); }
+  }
+  async function asUndoLast(a) {
+    var deps = asDeps(a).slice(0, -1);
+    try {
+      await patch(a, { deps: deps, gone: asLeftPctOf(deps) <= 1e-9 });
+      say("asListMsg", "تم إلغاء آخر إهلاك لـ «" + a.name + "».", false);
+    } catch (err) { say("asListMsg", errText(err), true); }
+  }
+  function asLeftPctOf(deps) { return Math.max(0, r4(100 - sumBy(deps, function (x) { return x.pct; }))); }
+  function asWrong(a) {
+    if (AS.confirm === a.id) {
+      AS.confirm = null; clearTimeout(AS.timer);
+      remove(a).then(function () { say("asListMsg", "تم حذف «" + a.name + "» (لا أثر له في الحسابات).", false); }, function (err) { say("asListMsg", errText(err), true); });
+      return;
+    }
+    AS.confirm = a.id; clearTimeout(AS.timer);
+    AS.timer = setTimeout(function () { AS.confirm = null; renderAssets(); }, 4000);
+    renderAssets();
+  }
+  function asHistory(a, card) {
+    var deps = asDeps(a);
+    deps.forEach(function (x, i) {
+      var last = i === deps.length - 1;
+      card.appendChild(h("div", { class: "ashist" },
+        h("span", { text: dateLabel(x.date) + " — " + (x.kind === "lost" ? "باظ أو ضاع" : "إهلاك " + qf(x.pct) + "%") + " — خسارة " + money(x.amount) + (x.note ? " — " + x.note : "") }),
+        last ? h("button", { type: "button", class: "mini", text: x.kind === "lost" ? "تراجع" : "إلغاء", onclick: function () { asUndoLast(a); } }) : null));
+    });
+  }
+  function asFormBox(a) {
+    var box = h("div", { class: "asform" }), prev = h("p", { class: "hint", "aria-live": "polite" }), lost = AS.mode === "lost";
+    prev.textContent = asPreview(a);
+    if (!lost) {
+      var pi = numInput(AS.d.pct); pi.placeholder = "مثال: 20";
+      pi.addEventListener("input", function () { AS.d.pct = pi.value; prev.textContent = asPreview(a); });
+      box.appendChild(field("نسبة الفساد % (من الثمن الأصلي)", pi));
+    }
+    var di = h("input", { type: "date" }); di.value = AS.d.date;
+    di.addEventListener("input", function () { AS.d.date = di.value; });
+    box.appendChild(field("التاريخ", di));
+    var ni = h("input", { type: "text", maxlength: "120", placeholder: lost ? "مثال: انكسر" : "مثال: استُعمل كثيرًا" }); ni.value = AS.d.note;
+    ni.addEventListener("input", function () { AS.d.note = ni.value; });
+    box.appendChild(field("ملاحظة (اختياري)", ni));
+    box.appendChild(prev);
+    box.appendChild(h("div", { class: "btns" },
+      h("button", { type: "button", class: "btn primary", text: lost ? "تأكيد: باظ أو ضاع" : "سجّل الإهلاك", onclick: function () { asSaveDep(a); } }),
+      h("button", { type: "button", class: "mini", text: "إلغاء", onclick: function () { AS.open = null; renderAssets(); } })));
+    return box;
+  }
+  function asCard(a) {
+    var card = h("div", { class: "sucard" }), left = asLeftPct(a), val = asValue(a);
+    card.appendChild(h("div", { class: "suhead" }, h("b", { text: a.name }), h("span", { class: "pill", text: "يخص: " + asForName(a) })));
+    orgLines(card, [["ثمن الشراء", money(a.price), "sub"], ["تاريخ الشراء", dateLabel(a.date), "sub"], ["طاقة العمل الباقية", qf(left) + "%", ""], ["قيمته الآن", money(val), "total"]].concat(a.note ? [["ملاحظة", a.note, "sub"]] : []));
+    var fill = h("i"); fill.style.width = Math.max(0, Math.min(100, left)) + "%";
+    card.appendChild(h("div", { class: "asbar", role: "img", "aria-label": "طاقة العمل الباقية " + qf(left) + "%" }, fill));
+    asHistory(a, card);
+    var asking = AS.confirm === a.id;
+    card.appendChild(h("div", { class: "btns" },
+      h("button", { type: "button", class: "mini", text: "إهلاك بنسبة", onclick: function () { asOpen(a, "dep"); } }),
+      h("button", { type: "button", class: "mini", text: "باظ أو ضاع", onclick: function () { asOpen(a, "lost"); } }),
+      h("button", { type: "button", class: "mini danger" + (asking ? " confirm" : ""), text: asking ? "اضغط مرة أخرى للحذف" : "دخلته غلط (حذف)", onclick: function () { asWrong(a); } })));
+    if (AS.open === a.id) card.appendChild(asFormBox(a));
+    return card;
+  }
+  function renderAssets() {
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "SELECT") && $("asList").contains(ae)) return;   /* never redraw while typing */
+    var sel = $("asFor"), cur = sel.value;
+    sel.textContent = "";
+    sel.appendChild(h("option", { value: "shared", text: "مشترك بين كل المشاريع" }));
+    ACTS().forEach(function (a) { sel.appendChild(h("option", { value: a.id, text: "مشروع " + a.name + " فقط" })); });
+    sel.value = cur || "shared"; if (sel.selectedIndex < 0) sel.value = "shared";
+    var all = assetList(), live = all.filter(function (a) { return !a.gone; }), gone = all.filter(function (a) { return a.gone; });
+    var t = $("asTiles"); t.textContent = "";
+    tileTo(t, "عدد الأصول", String(live.length), "", "أصول ما زالت تعمل");
+    tileTo(t, "ثمن الشراء", money(sumBy(live, function (a) { return a.price; })), "", "قبل الإهلاك");
+    tileTo(t, "قيمتها الآن", money(sumBy(live, asValue)), "", gone.length ? "ولم تُحسب " + gone.length + " أصول منتهية" : "بعد الإهلاك المسجّل");
+    var L = $("asList"); L.textContent = "";
+    live.forEach(function (a) { L.appendChild(asCard(a)); });
+    $("asEmpty").hidden = !state.loaded || live.length > 0;
+    $("asGoneCard").hidden = gone.length === 0;
+    var G = $("asGone"); G.textContent = "";
+    gone.forEach(function (a) {
+      var c = h("div", { class: "sucard" });
+      c.appendChild(h("div", { class: "suhead" }, h("b", { text: a.name }), h("span", { class: "pill low", text: "منتهي" })));
+      orgLines(c, [["ثمن الشراء", money(a.price), "sub"], ["تاريخ الشراء", dateLabel(a.date), "sub"], ["إجمالي الخسارة", money(asLost(a)), "total"], ["يخص", asForName(a), "sub"]]);
+      asHistory(a, c);
+      G.appendChild(c);
+    });
+  }
+  $("asForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault(); if (debounce(ev)) return;
+    var name = $("asName").value.trim(), price = parseFloat($("asPrice").value), date = $("asDate").value, forAct = $("asFor").value, note = $("asNote").value.trim();
+    if (!name) { say("asMsg", "اكتب اسم الأصل.", true); $("asName").focus(); return; }
+    if (!(price > 0)) { say("asMsg", "اكتب الثمن كاملًا (أكبر من صفر).", true); $("asPrice").focus(); return; }
+    if (!date) { say("asMsg", "اختر تاريخ الشراء.", true); $("asDate").focus(); return; }
+    if (forAct !== "shared" && !actById(forAct) && forAct !== MAINACT) { say("asMsg", "اختر ما يخصه الأصل.", true); return; }
+    if (KA("asset").some(function (a) { return a.name === name && Number(a.price) === r2(price) && a.date === date && (a.forAct || "shared") === forAct; })) { say("asMsg", "هذا الأصل مسجّل بالفعل بنفس الاسم والثمن والتاريخ.", true); return; }
+    try {
+      await create({ kind: "asset", name: name, price: r2(price), date: date, forAct: forAct, note: note, deps: [], gone: false });
+      $("asName").value = ""; $("asPrice").value = ""; $("asNote").value = "";
+      say("asMsg", "تمت إضافة «" + name + "» إلى سجل الأصول.", false);
+    } catch (err) { say("asMsg", errText(err), true); }
+  });
+
   /* ---------- waste view ---------- */
   function wasteItem() {
     var v = $("wItem").value, i = v.indexOf(":");
@@ -2558,9 +2944,74 @@ document.documentElement.lang = "ar";
     var item = target === "material" ? matById(id) : prodById(id);
     return item ? { target: target, id: id, item: item } : null;
   }
+  /* what happens to the cost of the lost goods */
+  function wastePlan(w, qty, carry) {
+    var isMat = w.target === "material", plan = { unitCost: 0, loss: 0, toProfit: 0, spread: [], zero: [], matCost: null };
+    if (isMat) {
+      var U = Number(w.item.unitCost) || 0, loss = r2(qty * U), Q2 = r3((Number(w.item.qty) || 0) - qty);
+      plan.unitCost = U; plan.loss = loss;
+      if (carry === "stock" && Q2 > 1e-9 && U > 0) {
+        var amt = r4(qty * U), to = r4((Q2 * U + amt) / Q2);
+        plan.spread.push({ id: w.id, name: w.item.name, unit: w.item.unit || "", amount: amt, from: U, to: to, Q: Q2 });
+        plan.matCost = to;
+      } else {
+        plan.toProfit = loss;
+        if (carry === "stock" && U > 0) plan.zero.push(w.item.name);
+      }
+      return plan;
+    }
+    var c = prodCost(w.item), agg = {}, order = [], carried = 0;
+    c.lines.forEach(function (l) {
+      if (!l.m) return;
+      if (!(l.m.id in agg)) { agg[l.m.id] = { m: l.m, per: 0 }; order.push(l.m.id); }
+      agg[l.m.id].per += l.qty;
+    });
+    plan.unitCost = c.unit; plan.loss = r2(qty * c.unit);
+    order.forEach(function (id) {
+      var m = agg[id].m, U = Number(m.unitCost) || 0, share = qty * agg[id].per * U, Qm = Number(m.qty) || 0;
+      if (!(share > 0) || carry !== "stock") return;
+      if (Qm > 1e-9) {
+        var amt = r4(share);
+        plan.spread.push({ id: m.id, name: m.name, unit: m.unit || "", amount: amt, from: U, to: r4((Qm * U + share) / Qm), Q: Qm });
+        carried += amt;
+      } else plan.zero.push(m.name);
+    });
+    plan.toProfit = Math.max(0, r2(plan.loss - r2(carried)));
+    return plan;
+  }
+  function wastePlanLines(w, plan, carry) {
+    var L = [], isMat = w.target === "material", what = isMat ? "«" + w.item.name + "»" : "مكوّنات «" + w.item.name + "»";
+    if (carry === "profit") { L.push("ستُخصم قيمة الهالك (" + money(plan.loss) + ") من الربح."); return L; }
+    if (!(plan.loss > 0)) { L.push("لا توجد تكلفة مسجّلة لهذا الصنف، فلن تتغير التكاليف ولا الربح."); return L; }
+    if (!plan.spread.length) { L.push("لا توجد كمية باقية من " + what + "، فستُخصم قيمة الهالك (" + money(plan.loss) + ") من الربح."); return L; }
+    L.push("قيمة الهالك " + money(plan.loss) + (plan.toProfit > 0.004
+      ? ": يُوزَّع منها " + money(plan.loss - plan.toProfit) + " على الباقي، ويُخصم " + money(plan.toProfit) + " من الربح."
+      : " تُوزَّع على " + (isMat ? "الباقي من نفس الصنف" : "مكوّنات المنتج فقط") + "، ولا يُخصم شيء من الربح الآن."));
+    plan.spread.forEach(function (x) { L.push("«" + x.name + "»: تكلفة الوحدة من " + money(x.from) + " إلى " + money(x.to) + " (الباقي " + qf(x.Q) + " " + x.unit + ")."); });
+    plan.zero.forEach(function (n) { L.push("«" + n + "»: لا توجد كمية باقية منه، فحصته تُخصم من الربح."); });
+    return L;
+  }
+  var wLastType = "";
   function syncWaste() {
+    var w = wasteItem(), sample = $("wType").value === "sample";
+    $("wQtyL").textContent = sample ? "الكمية (عينة أو هدية)" : "الكمية التالفة";
+    $("wReasonL").textContent = sample ? "لمن أو لماذا؟" : "سبب الهالك";
+    $("wReason").placeholder = sample ? "مثال: عينة لتاجر جديد" : "مثال: تلف أثناء التخزين";
+    $("wCarry").options[0].text = w && w.target === "product" ? "مكوّنات المنتج (ترتفع تكلفتها)" : "باقي الكمية من نفس الصنف (ترتفع تكلفتها)";
+    if (wLastType !== $("wType").value) {
+      wLastType = $("wType").value;
+      var rd = $("reasons"); rd.textContent = "";
+      (sample ? SAMPLE_REASONS : REASONS).forEach(function (r) { rd.appendChild(h("option", { value: r })); });
+    }
+    syncWasteHint();
+    var box = $("wPlan"), q = parseFloat($("wQty").value);
+    box.textContent = "";
+    if (w && q > 0) wastePlanLines(w, wastePlan(w, q, $("wCarry").value), $("wCarry").value).forEach(function (t) { box.appendChild(h("div", { text: t })); });
+  }
+  function syncWasteHint() {
     var w = wasteItem(), hint = $("wHint");
     if (!w) { hint.textContent = ""; return; }
+    if (multiWh() && !whById($("wWh").value)) { hint.textContent = "اختر المخزن لتعرف المتاح."; return; }
     var wh = normWh($("wWh").value), have = whQty(w.item, wh);
     var unit = w.target === "material" ? w.item.unit : "قطعة";
     hint.textContent = "المتاح في " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + ": " + qf(have) + " " + unit;
@@ -2580,11 +3031,14 @@ document.documentElement.lang = "ar";
     if (sel.selectedIndex < 0) sel.selectedIndex = 0;
     syncWaste();
     var list = K("waste").sort(newest);
-    $("wSum").textContent = list.length ? "إجمالي خسارة الهالك: " + money(sumBy(list, function (x) { return x.loss; })) : "";
+    var wTot = sumBy(list, function (x) { return x.loss; }), wOnProfit = sumBy(list, wLossProfit);
+    $("wSum").textContent = list.length ? "إجمالي قيمة الهالك: " + money(wTot) + (wTot - wOnProfit > 0.004 ? " — منها على الربح: " + money(wOnProfit) + "، ووُزّعت على الباقي: " + money(wTot - wOnProfit) : "") : "";
     $("wEmpty").hidden = !state.loaded || list.length > 0;
     if (!list.length) $("wTbl").textContent = "";
-    else tbl($("wTbl"), [["التاريخ"], ["الصنف"], ["الكمية", "n"], ["السبب"], ["قيمة الخسارة (ج.م)", "n"], [""]], list.map(function (x) {
-      return [dateLabel(x.date), x.itemName, qf(x.qty) + " " + (x.unit || ""), x.reason, fm(x.loss), delBtn(x, "wMsg")];
+    else tbl($("wTbl"), [["التاريخ"], ["الصنف"], ["الكمية", "n"], ["السبب"], ["قيمة الهالك (ج.م)", "n"], ["تحمّلها"], [""]], list.map(function (x) {
+      var sp = wSpread(x).length, lp = wLossProfit(x);
+      var bear = !sp ? "الربح" : (x.target === "product" ? "مكوّنات المنتج" : "باقي الصنف") + (lp > 0.004 ? " + الربح (" + fm(lp) + ")" : "");
+      return [dateLabel(x.date), x.itemName, qf(x.qty) + " " + (x.unit || ""), (wIsSample(x) ? "عينة أو هدية — " : "") + x.reason, fm(x.loss), bear, delBtn(x, "wMsg")];
     }));
     var keys = [], seen = {};
     list.forEach(function (x) { var k = x.target + ":" + x.itemId; if (!seen[k]) { seen[k] = 1; keys.push([x.target, x.itemId, x.itemName]); } });
@@ -2597,6 +3051,9 @@ document.documentElement.lang = "ar";
   }
   $("wItem").addEventListener("change", syncWaste);
   $("wWh").addEventListener("change", syncWaste);
+  $("wQty").addEventListener("input", syncWaste);
+  $("wCarry").addEventListener("change", syncWaste);
+  $("wType").addEventListener("change", function () { $("wCarry").value = $("wType").value === "sample" ? "profit" : "stock"; syncWaste(); });
   $("wForm").addEventListener("submit", async function (ev) {
     ev.preventDefault(); if (debounce(ev)) return;
     var w = wasteItem(), qty = parseFloat($("wQty").value), reason = $("wReason").value.trim(), date = $("wDate").value;
@@ -2604,17 +3061,39 @@ document.documentElement.lang = "ar";
     if (!w) { say("wMsg", "اختر الصنف.", true); $("wItem").focus(); return; }
     if (!(qty > 0)) { say("wMsg", "أدخل كمية أكبر من صفر.", true); $("wQty").focus(); return; }
     if (!reason) { say("wMsg", "اكتب سبب الهالك.", true); $("wReason").focus(); return; }
+    if (multiWh() && !whById($("wWh").value)) { say("wMsg", "اختر المخزن الذي سيُخصم منه الهالك.", true); $("wWh").focus(); return; }
     var isMat = w.target === "material", wh = normWh($("wWh").value), have = whQty(w.item, wh);
     if (qty > have + 1e-9) { say("wMsg", "الكمية أكبر من المتاح في " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + " (" + qf(have) + ").", true); return; }
-    var unitCost = isMat ? Number(w.item.unitCost) || 0 : prodCost(w.item).unit;
+    var type = $("wType").value === "sample" ? "sample" : "damage", carry = $("wCarry").value === "profit" ? "profit" : "stock";
+    var plan = wastePlan(w, qty, carry), unitCost = plan.unitCost, done = [];
+    /* every change is remembered so that, if a later step fails, the earlier ones can be put back */
+    async function step(doc, fields) {
+      var old = {};
+      Object.keys(fields).forEach(function (k) { old[k] = doc[k] === undefined ? (k === "locs" ? [] : 0) : doc[k]; });
+      await patch(doc, fields); done.push([doc, old]);
+    }
     try {
-      await patch(w.item, addAt(w.item, wh, -r3(qty)));
-      var wrec = { kind: "waste", date: date, target: w.target, itemId: w.id, itemName: w.item.name, unit: isMat ? w.item.unit : "قطعة", qty: r3(qty), reason: reason, unitCost: r2(unitCost), loss: r2(qty * unitCost) };
+      var f1 = addAt(w.item, wh, -r3(qty));
+      if (plan.matCost !== null) f1.unitCost = plan.matCost;
+      await step(w.item, f1);
+      if (!isMat) {
+        for (var si = 0; si < plan.spread.length; si++) {
+          var sm = matById(plan.spread[si].id);
+          if (sm) await step(sm, { unitCost: plan.spread[si].to });
+        }
+      }
+      var wrec = { kind: "waste", date: date, target: w.target, itemId: w.id, itemName: w.item.name, unit: isMat ? w.item.unit : "قطعة", qty: r3(qty), reason: reason, unitCost: r2(unitCost), loss: plan.loss, wtype: type, carry: carry, lossProfit: plan.toProfit };
+      if (plan.spread.length) wrec.spread = plan.spread.map(function (x) { return { m: x.id, name: x.name, amount: x.amount }; });
       if (wh !== MAIN) wrec.wh = wh;
       await create(wrec);
-      $("wQty").value = ""; $("wReason").value = "";
-      say("wMsg", "تم تسجيل الهالك وخُصمت الكمية من " + (multiWh() ? "«" + whName(wh) + "»." : "المخزن."), false);
-    } catch (err) { say("wMsg", errText(err), true); }
+      var note = wastePlanLines(w, plan, carry).join(" ");
+      $("wQty").value = ""; $("wReason").value = ""; $("wWh").value = ""; $("wType").value = "damage"; $("wCarry").value = "stock"; syncWaste();
+      say("wMsg", "تم تسجيل الهالك وخُصمت الكمية من " + (multiWh() ? "«" + whName(wh) + "». " : "المخزن. ") + note, false);
+    } catch (err) {
+      var back = true;
+      for (var di = done.length - 1; di >= 0; di--) { try { await patch(done[di][0], done[di][1]); } catch (e2) { back = false; } }
+      say("wMsg", errText(err) + (done.length ? (back ? " (تم التراجع عن التعديلات)" : " راجع أرصدة المخزن وتكاليفه قبل إعادة المحاولة.") : ""), true);
+    }
   });
 
   /* ---------- sales view ---------- */
@@ -4604,7 +5083,10 @@ document.documentElement.lang = "ar";
       return e.act !== "shared" && actOf(e) === sel;
     }).sort(newest);
     var opexTotal = sumBy(opex, function (e) { return e.source === "xrev" ? -(Number(e.amount) || 0) : e.amount; });
-    var wasteLoss = sumBy(KA("waste").filter(function (w) { return mine(w) && inPeriod(w.date); }), function (w) { return w.loss; });
+    var wl = KA("waste").filter(function (w) { return mine(w) && inPeriod(w.date); });
+    var wasteLoss = sumBy(wl, wLossProfit);
+    var wasteSample = sumBy(wl.filter(wIsSample), wLossProfit), wasteDamage = wasteLoss - wasteSample;
+    var wasteCarried = r2(sumBy(wl, function (w) { return (Number(w.loss) || 0) - wLossProfit(w); }));
     var giftCost = r2(sumBy(sales, function (s) { return Number(s.giftCost) || 0; }));
     var gross = rev - cogs;
     var dueTotal = sumBy(sales, saleDue);
@@ -4616,7 +5098,7 @@ document.documentElement.lang = "ar";
       else if (e.cls === "asset" && e.type === "expense") off.asset = r2(off.asset + a);
       else if (e.cls === "loan") { if (e.type === "income") off.loanIn = r2(off.loanIn + a); else off.loanOut = r2(off.loanOut + a); }
     });
-    return { off: off, rev: rev, dueTotal: dueTotal, cogs: cogs, noCost: noCost, opex: opex, opexTotal: opexTotal, wasteLoss: wasteLoss, giftCost: giftCost, gross: gross, net: gross - opexTotal - wasteLoss - giftCost, count: sales.length };
+    return { off: off, rev: rev, dueTotal: dueTotal, cogs: cogs, noCost: noCost, opex: opex, opexTotal: opexTotal, wasteLoss: wasteLoss, wasteSample: wasteSample, wasteDamage: wasteDamage, wasteCarried: wasteCarried, giftCost: giftCost, gross: gross, net: gross - opexTotal - wasteLoss - giftCost, count: sales.length };
   }
   function signed(n) { return (n < 0 ? "−" : "") + fm(Math.abs(n)); }
   /* fills a period list + its custom date range (shared by the profit page and the organization page) */
@@ -4651,11 +5133,13 @@ document.documentElement.lang = "ar";
       ["ناقص: تكلفة البضاعة المباعة", fm(P.cogs)],
       [h("b", { text: "مجمل الربح" }), h("b", { text: signed(P.gross) })],
       ["ناقص: المصروفات التشغيلية", fm(P.opexTotal)],
-      ["ناقص: خسائر الهالك", fm(P.wasteLoss)],
+      ["ناقص: خسائر الهالك (تالف أو ضايع)", fm(P.wasteDamage)],
+      P.wasteSample > 0 ? ["ناقص: عينات وهدايا تسويق", fm(P.wasteSample)] : null,
       P.giftCost > 0 ? ["ناقص: تكلفة الهدايا", fm(P.giftCost)] : null,
       [h("b", { text: "صافي الربح" }), h("b", { class: P.net < 0 ? "neg" : "pos", text: signed(P.net) })]
     ].filter(Boolean));
     var notes = ["تكلفة البضاعة المباعة = تكلفة القطعة وقت البيع × عدد القطع (من قسم الإنتاج).", "هذه أرباح مشروع «" + actName(state.act) + "» وحده. أرباح كل المشاريع معًا في صفحة «المؤسسة»."];
+    if (P.wasteCarried > 0.004) notes.push("هالك بقيمة " + money(P.wasteCarried) + " وُزّعت تكلفته على الباقي من الأصناف ومكوّنات المنتجات، فلا يظهر هنا كخسارة؛ يظهر أثره تدريجيًا في تكلفة البضاعة المباعة.");
     if (P.giftCost > 0) notes.push("تكلفة الهدايا = تكلفة الصنف الذي أُعطي هدية (بتكلفته وقت البيع). تُحسب على المشروع الذي باع، ولا تُنقص ربح المشروع الذي خرجت الهدية من مخزنه.");
     if (P.dueTotal > 0) notes.push("منها " + money(P.dueTotal) + " مبيعات آجلة لم تُحصَّل بعد. الربح هنا يحسبها مبيعات، لكن الخزينة لا تحتسبها حتى يتم التحصيل.");
     if (P.noCost) notes.push("تنبيه: " + P.noCost + " عملية بيع بلا تكلفة لأن المنتج غير مسجّل في الإنتاج، فالربح فيها أعلى من الحقيقي.");
@@ -5279,9 +5763,9 @@ document.documentElement.lang = "ar";
       $(x[1]).hidden = !multi;
       var sel = $(x[0]);
       if (sel.dataset.sig === sig) return;
-      var cur = sel.value, isSale = x[0] === "saleWh";
+      var cur = sel.value, isSale = true;
       sel.textContent = "";
-      /* for sales there is no default warehouse: the person must choose one */
+      /* for sales, purchases and waste there is no default warehouse: the person must choose one */
       if (isSale) sel.appendChild(h("option", { value: "", text: "— اختر المخزن —" }));
       WHS().forEach(function (w) { sel.appendChild(h("option", { value: w.id, text: w.name })); });
       sel.value = cur && whById(cur) ? cur : (isSale ? "" : MAIN);
@@ -5452,6 +5936,8 @@ document.documentElement.lang = "ar";
     else if (state.view === "contacts") renderContacts();
     else if (state.view === "files") renderFiles();
     else if (state.view === "notes") renderNotes();
+    else if (state.view === "setup") renderSetup();
+    else if (state.view === "assets") renderAssets();
     else if (state.view === "org") renderOrg();
     else renderSales();
   }
@@ -5470,7 +5956,7 @@ document.documentElement.lang = "ar";
   });
 
   /* ---------- boot ---------- */
-  ["date", "purDate", "wDate", "saleDate", "fDate", "colDate", "xfDate", "bDate", "bcDate"].forEach(function (id) { $(id).value = todayISO(); });
+  ["date", "purDate", "wDate", "saleDate", "fDate", "colDate", "xfDate", "bDate", "bcDate", "asDate"].forEach(function (id) { $(id).value = todayISO(); });
   CCATS.forEach(function (c) { $("cCat").appendChild(h("option", { value: c, text: c })); });
   FCATS.forEach(function (c) { $("fCat").appendChild(h("option", { value: c, text: c })); $("vCatIn").appendChild(h("option", { value: c, text: c })); });
   UNITS.forEach(function (u) { $("purUnit").appendChild(h("option", { value: u, text: u })); });
