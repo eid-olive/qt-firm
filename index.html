@@ -644,6 +644,24 @@ header.top .mini { margin-inline-start: auto; }
       <ul class="hist" id="hist"></ul>
       <p id="histMsg" class="msg" role="status"></p>
     </section>
+    <section class="card" aria-labelledby="pr4">
+      <h2 id="pr4">تفكيك منتج جاهز</h2>
+      <p class="hint">تفكّ قطعًا جاهزة وتُرجع خاماتها إلى المخزن. الخامة التي لا ترجع (مثل الاستيكر الملزوق) اكتب لها كمية أقل أو صفرًا، وتُحسب خسارة.</p>
+      <form id="uForm" autocomplete="off">
+        <div class="field"><label for="uDate">التاريخ</label><input id="uDate" type="date"></div>
+        <div class="field"><label for="uProd">المنتج</label><select id="uProd"></select></div>
+        <div class="field" id="uWhF" hidden><label for="uWh">من مخزن</label><select id="uWh"></select></div>
+        <p class="hint" id="uHint" aria-live="polite"></p>
+        <div class="field"><label for="uQty">عدد القطع التي ستُفكّ</label><input id="uQty" type="number" inputmode="numeric" step="any" placeholder="0"></div>
+        <div class="field"><span class="lab">الخامات: كم يرجع منها فعلًا؟</span><div id="uRows"></div></div>
+        <div class="field"><label for="uCarry">خسارة ما لم يرجع يتحمّلها</label><select id="uCarry"><option value="stock">باقي الكمية من نفس الخامة</option><option value="profit">خسارة من الربح</option></select></div>
+        <div class="field"><label for="uReason">السبب (اختياري)</label><input id="uReason" type="text" maxlength="100" placeholder="مثال: خطأ في التعبئة"></div>
+        <div class="hint" id="uPlan" aria-live="polite"></div>
+        <button type="submit" class="btn primary">فكّ المنتج</button>
+        <p id="uMsg" class="msg" role="status"></p>
+      </form>
+      <ul class="hist" id="uHist"></ul>
+    </section>
   </div>
 
   <!-- ======== الهالك ======== -->
@@ -660,7 +678,7 @@ header.top .mini { margin-inline-start: auto; }
           <div class="field"><label for="wQty" id="wQtyL">الكمية التالفة</label><input id="wQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
           <div class="field"><label for="wReason" id="wReasonL">سبب الهالك</label><input id="wReason" type="text" maxlength="100" list="reasons" placeholder="مثال: تلف أثناء التخزين"></div>
           <datalist id="reasons"></datalist>
-          <div class="field"><label for="wCarry">مين يتحمّل التكلفة؟</label><select id="wCarry"><option value="stock">باقي الكمية من نفس الصنف (ترتفع تكلفتها)</option><option value="profit">خسارة من الربح</option></select></div>
+          <div class="field"><label for="wCarry">مين يتحمّل التكلفة؟</label><select id="wCarry"><option value="stock">باقي الكمية من نفس الصنف</option><option value="profit">خسارة من الربح</option></select></div>
           <div class="hint" id="wPlan" aria-live="polite"></div>
           <button type="submit" class="btn primary">سجّل الهالك</button>
           <p id="wMsg" class="msg" role="status"></p>
@@ -1216,7 +1234,7 @@ document.documentElement.lang = "ar";
      (an old `act` on a seller is ignored; sellers never block deleting a project).
      K() returns only the CURRENT project's records; KA() returns every project's. */
   var MAINACT = "main", MAINACT_NAME = "زيت الزيتون";
-  var SCOPED = { material: 1, product: 1, purchase: 1, batch: 1, sale: 1, waste: 1, transfer: 1, warehouse: 1, file: 1 };
+  var SCOPED = { material: 1, product: 1, purchase: 1, batch: 1, sale: 1, waste: 1, transfer: 1, warehouse: 1, file: 1, unpack: 1 };
   try { var savedAct = localStorage.getItem("qf_act"); if (savedAct) state.act = savedAct; } catch (e) { /* storage blocked */ }
   try { if (localStorage.getItem("qf_multi") === "1") state.view = "org"; } catch (e) { /* storage blocked */ }   /* several projects last time: open on the organization page right away */
   function actOf(d) { return d.act || MAINACT; }
@@ -1539,16 +1557,32 @@ document.documentElement.lang = "ar";
       await delSaleOne(s);
       if (s.gifts && s.gifts.length) return "تم حذف البيع وأُرجعت الهدية إلى مخزنها وأُلغيت حركاتها في الخزينة.";
     },
+    unpack: async function (u) {
+      var note = "", p = prodById(u.productId), ws = KA("waste").filter(function (w) { return w.unpackId === u.id; });
+      for (var wi = 0; wi < ws.length; wi++) await DEL.waste(ws[wi]);
+      var back = Array.isArray(u.back) ? u.back : [];
+      for (var bi = 0; bi < back.length; bi++) {
+        var m = matById(back[bi].m);
+        if (!m || !(Number(back[bi].qty) > 0)) continue;
+        var tk = takeFields(m, u.wh, Number(back[bi].qty) || 0);
+        if (tk.short > 1e-9) note = "تم الإلغاء. بعض الخامات التي رجعت استُعملت بعد التفكيك، فخُصم ما تبقّى منها فقط.";
+        await patch(m, tk.fields);
+      }
+      if (p) await patch(p, addAt(p, u.wh, Number(u.units) || 0));
+      await remove(u);
+      return note || "تم إلغاء التفكيك: رجعت القطع الجاهزة وخُصمت الخامات التي كانت رجعت.";
+    },
     waste: async function (w) {
       var item = w.target === "material" ? matById(w.itemId) : prodById(w.itemId), sp = wSpread(w), qty = Number(w.qty) || 0;
       if (item) {
-        var f = addAt(item, w.wh, qty);
+        var f = w.noStock ? {} : addAt(item, w.wh, qty);
         if (w.target === "material" && sp.length) {
-          /* the carried cost goes back to the restored units: the stock value stays, the quantity grows */
           var Q = Number(item.qty) || 0, U = Number(item.unitCost) || 0;
-          if (Q > 1e-9) f.unitCost = r4(Q * U / (Q + qty));
+          /* normal waste: the carried cost goes back to the restored units (stock value stays, quantity grows);
+             waste that came from an unpack: nothing is restored, the carried amount is simply taken off the remaining stock */
+          if (Q > 1e-9) f.unitCost = w.noStock ? r4(Math.max(0, (Q * U - (Number(sp[0].amount) || 0)) / Q)) : r4(Q * U / (Q + qty));
         }
-        await patch(item, f);
+        if (Object.keys(f).length) await patch(item, f);
       }
       if (w.target === "product") {
         for (var si = 0; si < sp.length; si++) {
@@ -2727,6 +2761,7 @@ document.documentElement.lang = "ar";
         h("div", { class: "cell-acts" }, delBtn(b, "histMsg"))));
     });
     if (!document.activeElement || !$("pform").contains(document.activeElement)) renderRecipe();
+    renderUnpack();
   }
   async function produce(p, units, from, to, skip) {
     from = normWh(from); to = normWh(to);
@@ -2936,6 +2971,150 @@ document.documentElement.lang = "ar";
     } catch (err) { say("asMsg", errText(err), true); }
   });
 
+  /* ---------- unpack a finished product ---------- */
+  var uSig = "";
+  function upProd() { var id = $("uProd").value; return id ? prodById(id) : null; }
+  function upComps(p, k) {
+    var agg = {}, order = [];
+    (p.recipe || []).forEach(function (r) {
+      var m = matById(r.mat);
+      if (!m) return;
+      if (!(m.id in agg)) { agg[m.id] = { m: m, per: 0 }; order.push(m.id); }
+      agg[m.id].per += Number(r.qty) || 0;
+    });
+    return order.map(function (id) { return { m: agg[id].m, per: agg[id].per, expect: r3(agg[id].per * k) }; });
+  }
+  function upBackRaw(id, expect) {
+    var el = document.getElementById("uBack_" + id);
+    if (!el) return expect;
+    return el.value === "" ? 0 : parseFloat(el.value);
+  }
+  function drawURows() {
+    var box = $("uRows"), p = upProd(), k = parseFloat($("uQty").value);
+    box.textContent = "";
+    if (!p || !(k >= 1)) { box.appendChild(h("p", { class: "hint", text: "اختر المنتج واكتب عدد القطع لتظهر الخامات." })); return; }
+    var comps = upComps(p, k);
+    if (!comps.length) { box.appendChild(h("p", { class: "hint", text: "هذا المنتج ليس له خامات مسجّلة، فلا يوجد ما يرجع." })); return; }
+    comps.forEach(function (c) {
+      var inp = numInput(String(c.expect)); inp.id = "uBack_" + c.m.id;
+      inp.addEventListener("input", syncUnpack);
+      box.appendChild(field(c.m.name + " — المفروض يرجع " + qf(c.expect) + " " + (c.m.unit || ""), inp));
+    });
+  }
+  /* what would happen: returned quantities, and the loss on what does not come back */
+  function unpackPlan() {
+    var p = upProd(), k = parseFloat($("uQty").value), carry = $("uCarry").value === "profit" ? "profit" : "stock";
+    if (!p || !(k >= 1) || Math.floor(k) !== k) return null;
+    var rows = upComps(p, k).map(function (c) {
+      var raw = upBackRaw(c.m.id, c.expect), bad = !(raw >= 0) || raw > c.expect + 1e-9, back = bad ? 0 : r3(raw), lostQ = r3(c.expect - back), plan = null;
+      if (!bad && lostQ > 1e-9) plan = wastePlan({ target: "material", id: c.m.id, item: Object.assign({}, c.m, { qty: (Number(c.m.qty) || 0) + back }) }, lostQ, carry, true);
+      return { m: c.m, expect: c.expect, back: back, lostQ: lostQ, bad: bad, plan: plan };
+    });
+    return { p: p, k: k, carry: carry, rows: rows, loss: r2(sumBy(rows, function (r) { return r.plan ? r.plan.loss : 0; })), toProfit: r2(sumBy(rows, function (r) { return r.plan ? r.plan.toProfit : 0; })) };
+  }
+  function unpackLines(P) {
+    var L = [];
+    if (P.rows.some(function (r) { return r.bad; })) { L.push("راجع الكميات: لا يمكن أن يرجع أكثر من المفروض، ولا رقم سالب."); return L; }
+    if (!P.rows.length) { L.push("هذا المنتج ليس له خامات مسجّلة."); return L; }
+    L.push("ستنقص " + qf(P.k) + " قطعة جاهزة من «" + P.p.name + "»، وترجع الخامات التي كتبتها إلى المخزن.");
+    if (!(P.loss > 0)) { L.push("كل الخامات سترجع كاملة، فلا خسارة."); return L; }
+    P.rows.forEach(function (r) { if (r.lostQ > 1e-9) L.push("«" + r.m.name + "»: لا يرجع " + qf(r.lostQ) + " " + (r.m.unit || "") + " (قيمته " + money(r.plan.loss) + ")."); });
+    if (P.carry === "profit") L.push("قيمة ما لم يرجع (" + money(P.loss) + ") ستُخصم من الربح.");
+    else {
+      L.push("قيمة ما لم يرجع (" + money(P.loss) + "): " + (P.toProfit > 0.004 ? (P.loss - P.toProfit > 0.004 ? "يُوزَّع منها " + money(P.loss - P.toProfit) + " على باقي كل خامة، ويُخصم " + money(P.toProfit) + " من الربح لأنه لا توجد كمية باقية من خامة منها." : "تُخصم كلها من الربح لأنه لا توجد كمية باقية من الخامات.") : "تُوزَّع على الباقي من كل خامة، ولا يُخصم شيء من الربح الآن."));
+      P.rows.forEach(function (r) { if (r.plan) r.plan.spread.forEach(function (x) { L.push("«" + x.name + "»: تكلفة الوحدة من " + money(x.from) + " إلى " + money(x.to) + "."); }); });
+    }
+    return L;
+  }
+  function syncUnpack() {
+    var p = upProd(), hint = $("uHint"), box = $("uPlan");
+    box.textContent = "";
+    if (!p) hint.textContent = "";
+    else if (multiWh()) hint.textContent = $("uWh").value ? "الجاهز من «" + p.name + "» في «" + whName($("uWh").value) + "»: " + qf(whQty(p, $("uWh").value)) + " قطعة." : "اختر المخزن لتعرف المتاح.";
+    else hint.textContent = "الجاهز من «" + p.name + "»: " + qf(Number(p.stock) || 0) + " قطعة.";
+    var P = unpackPlan();
+    if (P) unpackLines(P).forEach(function (t) { box.appendChild(h("div", { text: t })); });
+  }
+  function renderUnpack() {
+    var sel = $("uProd"), prods = PRODS().filter(function (p) { return (Number(p.stock) || 0) > 1e-9; }).sort(byName);
+    var sig = prods.map(function (p) { return p.id + "|" + p.name; }).join("\n");
+    if (sel.dataset.sig !== sig) {
+      var cur = sel.value; sel.textContent = "";
+      sel.appendChild(h("option", { value: "", text: prods.length ? "— اختر المنتج —" : "— لا توجد منتجات جاهزة —" }));
+      prods.forEach(function (p) { sel.appendChild(h("option", { value: p.id, text: p.name })); });
+      sel.value = cur && prods.some(function (p) { return p.id === cur; }) ? cur : "";
+      sel.dataset.sig = sig; drawURows();
+    }
+    syncUnpack();
+    var list = K("unpack").sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }).slice(0, 20), ul = $("uHist");
+    ul.textContent = "";
+    list.forEach(function (u) {
+      var ws = KA("waste").filter(function (w) { return w.unpackId === u.id; });
+      ul.appendChild(h("li", null,
+        h("strong", { text: dateLabel(u.date) + " · " + (u.productName || "منتج") + " × " + qf(u.units) }),
+        h("span", { class: "hint", text: "رجع: " + ((u.back || []).filter(function (b) { return b.qty > 0; }).map(function (b) { return b.name + " " + qf(b.qty) + " " + (b.unit || ""); }).join("، ") || "لا شيء") }),
+        ws.length ? h("span", { class: "hint", text: "لم يرجع (خسارة " + money(sumBy(ws, function (w) { return w.loss; })) + "): " + ws.map(function (w) { return w.itemName + " " + qf(w.qty); }).join("، ") }) : null,
+        multiWh() && u.wh ? h("span", { class: "hint", text: "من «" + whName(normWh(u.wh)) + "»" }) : null,
+        u.reason ? h("span", { class: "hint", text: "السبب: " + u.reason }) : null,
+        h("div", { class: "cell-acts" }, delBtn(u, "uMsg"))));
+    });
+  }
+  $("uProd").addEventListener("change", function () { drawURows(); syncUnpack(); });
+  $("uWh").addEventListener("change", syncUnpack);
+  $("uCarry").addEventListener("change", syncUnpack);
+  $("uQty").addEventListener("input", function () { drawURows(); syncUnpack(); });
+  $("uForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault(); if (debounce(ev)) return;
+    var p = upProd(), k = parseFloat($("uQty").value), date = $("uDate").value, wh = multiWh() ? $("uWh").value : MAIN, reason = $("uReason").value.trim();
+    if (!date) { say("uMsg", "اختر التاريخ.", true); return; }
+    if (!p) { say("uMsg", "اختر المنتج الذي ستفكّه.", true); $("uProd").focus(); return; }
+    if (multiWh() && !wh) { say("uMsg", "اختر المخزن الذي سيُخصم منه المنتج.", true); $("uWh").focus(); return; }
+    if (!(k >= 1) || Math.floor(k) !== k) { say("uMsg", "أدخل عدد قطع صحيحًا (1 أو أكثر).", true); $("uQty").focus(); return; }
+    var have = whQty(p, wh);
+    if (k > have + 1e-9) { say("uMsg", "العدد أكبر من المتاح من «" + p.name + "» في " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + " (" + qf(have) + ").", true); $("uQty").focus(); return; }
+    var P = unpackPlan();
+    if (!P || !P.rows.length) { say("uMsg", "هذا المنتج ليس له خامات مسجّلة، فلا يوجد ما يرجع.", true); return; }
+    var badRow = P.rows.filter(function (r) { return r.bad; })[0];
+    if (badRow) { say("uMsg", "«" + badRow.m.name + "»: الكمية التي ترجع أكبر من المفروض أو غير صحيحة.", true); return; }
+    var done = [], created = [];
+    async function step(doc, fields) {
+      var old = {};
+      Object.keys(fields).forEach(function (kk) { old[kk] = doc[kk] === undefined ? (kk === "locs" ? [] : 0) : doc[kk]; });
+      await patch(doc, fields); done.push([doc, old]);
+    }
+    try {
+      await step(p, addAt(p, wh, -k));
+      for (var i = 0; i < P.rows.length; i++) {
+        var r = P.rows[i];
+        if (r.back > 1e-9) await step(r.m, addAt(r.m, wh, r.back));
+        if (r.plan && r.plan.matCost !== null) await step(r.m, { unitCost: r.plan.matCost });
+      }
+      var urec = { kind: "unpack", date: date, productId: p.id, productName: p.name, units: k, carry: P.carry,
+        back: P.rows.map(function (x) { return { m: x.m.id, name: x.m.name, unit: x.m.unit || "", qty: x.back }; }) };
+      if (reason) urec.reason = reason;
+      if (wh !== MAIN) urec.wh = wh;
+      var uid = await create(urec); created.push({ id: uid });
+      for (var j = 0; j < P.rows.length; j++) {
+        var q = P.rows[j];
+        if (!q.plan) continue;
+        var wrec = { kind: "waste", date: date, target: "material", itemId: q.m.id, itemName: q.m.name, unit: q.m.unit || "", qty: q.lostQ,
+          reason: "تفكيك «" + p.name + "»: لم يرجع" + (reason ? " — " + reason : ""), unitCost: r2(q.plan.unitCost), loss: q.plan.loss,
+          wtype: "damage", carry: P.carry, lossProfit: q.plan.toProfit, noStock: true, unpackId: uid };
+        if (q.plan.spread.length) wrec.spread = q.plan.spread.map(function (x) { return { m: x.id, name: x.name, amount: x.amount }; });
+        if (wh !== MAIN) wrec.wh = wh;
+        created.push({ id: await create(wrec) });
+      }
+      var note = unpackLines(P).slice(1).join(" ");
+      $("uQty").value = ""; $("uReason").value = ""; $("uWh").value = ""; $("uCarry").value = "stock"; drawURows(); syncUnpack();
+      say("uMsg", "تم فكّ " + qf(k) + " قطعة من «" + p.name + "» وأُرجعت الخامات إلى " + (multiWh() ? "«" + whName(wh) + "». " : "المخزن. ") + note, false);
+    } catch (err) {
+      var back = true;
+      for (var ci = created.length - 1; ci >= 0; ci--) { try { await remove(created[ci]); } catch (e1) { back = false; } }
+      for (var di = done.length - 1; di >= 0; di--) { try { await patch(done[di][0], done[di][1]); } catch (e2) { back = false; } }
+      say("uMsg", errText(err) + (done.length ? (back ? " (تم التراجع عن التعديلات)" : " راجع أرصدة المخزن وتكاليفه قبل إعادة المحاولة.") : ""), true);
+    }
+  });
+
   /* ---------- waste view ---------- */
   function wasteItem() {
     var v = $("wItem").value, i = v.indexOf(":");
@@ -2945,10 +3124,10 @@ document.documentElement.lang = "ar";
     return item ? { target: target, id: id, item: item } : null;
   }
   /* what happens to the cost of the lost goods */
-  function wastePlan(w, qty, carry) {
+  function wastePlan(w, qty, carry, noStock) {
     var isMat = w.target === "material", plan = { unitCost: 0, loss: 0, toProfit: 0, spread: [], zero: [], matCost: null };
     if (isMat) {
-      var U = Number(w.item.unitCost) || 0, loss = r2(qty * U), Q2 = r3((Number(w.item.qty) || 0) - qty);
+      var U = Number(w.item.unitCost) || 0, loss = r2(qty * U), Q2 = r3((Number(w.item.qty) || 0) - (noStock ? 0 : qty));
       plan.unitCost = U; plan.loss = loss;
       if (carry === "stock" && Q2 > 1e-9 && U > 0) {
         var amt = r4(qty * U), to = r4((Q2 * U + amt) / Q2);
@@ -2997,7 +3176,7 @@ document.documentElement.lang = "ar";
     $("wQtyL").textContent = sample ? "الكمية (عينة أو هدية)" : "الكمية التالفة";
     $("wReasonL").textContent = sample ? "لمن أو لماذا؟" : "سبب الهالك";
     $("wReason").placeholder = sample ? "مثال: عينة لتاجر جديد" : "مثال: تلف أثناء التخزين";
-    $("wCarry").options[0].text = w && w.target === "product" ? "مكوّنات المنتج (ترتفع تكلفتها)" : "باقي الكمية من نفس الصنف (ترتفع تكلفتها)";
+    $("wCarry").options[0].text = w && w.target === "product" ? "مكوّنات المنتج" : "باقي الكمية من نفس الصنف";
     if (wLastType !== $("wType").value) {
       wLastType = $("wType").value;
       var rd = $("reasons"); rd.textContent = "";
@@ -3038,7 +3217,7 @@ document.documentElement.lang = "ar";
     else tbl($("wTbl"), [["التاريخ"], ["الصنف"], ["الكمية", "n"], ["السبب"], ["قيمة الهالك (ج.م)", "n"], ["تحمّلها"], [""]], list.map(function (x) {
       var sp = wSpread(x).length, lp = wLossProfit(x);
       var bear = !sp ? "الربح" : (x.target === "product" ? "مكوّنات المنتج" : "باقي الصنف") + (lp > 0.004 ? " + الربح (" + fm(lp) + ")" : "");
-      return [dateLabel(x.date), x.itemName, qf(x.qty) + " " + (x.unit || ""), (wIsSample(x) ? "عينة أو هدية — " : "") + x.reason, fm(x.loss), bear, delBtn(x, "wMsg")];
+      return [dateLabel(x.date), x.itemName, qf(x.qty) + " " + (x.unit || ""), (wIsSample(x) ? "عينة أو هدية — " : "") + x.reason, fm(x.loss), bear, x.unpackId ? h("span", { class: "hint", text: "يُلغى من التفكيك" }) : delBtn(x, "wMsg")];
     }));
     var keys = [], seen = {};
     list.forEach(function (x) { var k = x.target + ":" + x.itemId; if (!seen[k]) { seen[k] = 1; keys.push([x.target, x.itemId, x.itemName]); } });
@@ -3792,7 +3971,7 @@ document.documentElement.lang = "ar";
     panel.appendChild(q); panel.appendChild(list); wrap.appendChild(btn); wrap.appendChild(panel); wrap.pickBtn = btn;
     return wrap;
   }
-  function whSelect(info, value, onChange) {
+  function pickWhSelect(info, value, onChange) {
     var w = h("select"); w.appendChild(h("option", { value: "", text: "— اختر المخزن —" }));
     info.whs.forEach(function (x) { w.appendChild(h("option", { value: x.id, text: x.name })); });
     w.value = value || ""; w.addEventListener("change", function () { onChange(w.value); });
@@ -3820,7 +3999,7 @@ document.documentElement.lang = "ar";
       if (L) {
         var qty = numInput(L.qty, I.isM ? "any" : "1"), wsel = null;
         qty.min = "0";
-        if (I.multi) wsel = whSelect(I, L.wh, function (v) { L.wh = v; giftHints("sale"); });
+        if (I.multi) wsel = pickWhSelect(I, L.wh, function (v) { L.wh = v; giftHints("sale"); });
         qty.addEventListener("input", function () { L.qty = qty.value; giftHints("sale"); });
         L.selEl = cb; L.qtyEl = qty; L.whEl = wsel; L.hint = h("p", { class: "hint" });
         wrap.appendChild(h("div", { class: wsel ? "two" : "" }, field(I.isM ? "الكمية" + (I.unit ? " (" + I.unit + ")" : "") : "عدد القطع", qty), wsel ? field("المخزن", wsel) : null));
@@ -3848,7 +4027,7 @@ document.documentElement.lang = "ar";
         });
         line.appendChild(qty);
         if (I.multi) {
-          var ws = whSelect(I, I.wh, async function (v) {
+          var ws = pickWhSelect(I, I.wh, async function (v) {
             try { await patch(A, { wh: v }); ADD.msg = ""; ADD.bad = false; } catch (e) { ADD.msg = errText(e); ADD.bad = true; }
             drawGift("sale");
           });
@@ -3865,7 +4044,7 @@ document.documentElement.lang = "ar";
     var picker = pickBox(opts, ADD.sel, function (v) { ADD.sel = v; ADD.wh = ""; drawGift("sale"); }, "— اختر خامة أو منتج —");
     var nq = numInput(ADD.qty, nI.isM ? "any" : "1"); nq.min = "0";
     nq.addEventListener("input", function () { ADD.qty = nq.value; });
-    var nw = nI.it && nI.multi ? whSelect(nI, ADD.wh, function (v) { ADD.wh = v; }) : null;
+    var nw = nI.it && nI.multi ? pickWhSelect(nI, ADD.wh, function (v) { ADD.wh = v; }) : null;
     sec.appendChild(h("div", { class: "bline" },
       h("div", { class: "field" }, h("span", { class: "lab", text: "إضافة صنف للقائمة" }), picker),
       h("div", { class: nw ? "two" : "" }, field(nI.isM ? "الكمية الافتراضية" + (nI.unit ? " (" + nI.unit + ")" : "") : "عدد القطع الافتراضي", nq), nw ? field("المخزن الافتراضي", nw) : null),
@@ -3902,7 +4081,7 @@ document.documentElement.lang = "ar";
       var info = giftInfo(L), qty = numInput(L.qty, info.isM ? "any" : "1"), wsel = null;
       qty.min = "0";
       var picker = pickBox(opts, L.sel, function (v) { L.sel = v; L.wh = ""; drawGift(key); });
-      if (info.it && info.multi) wsel = whSelect(info, L.wh, function (v) { L.wh = v; giftHints(key); });
+      if (info.it && info.multi) wsel = pickWhSelect(info, L.wh, function (v) { L.wh = v; giftHints(key); });
       qty.addEventListener("input", function () { L.qty = qty.value; giftHints(key); });
       L.selEl = picker.pickBtn; L.qtyEl = qty; L.whEl = wsel; L.hint = h("p", { class: "hint" });
       box.appendChild(h("div", { class: "bline gift" },
@@ -5759,7 +5938,7 @@ document.documentElement.lang = "ar";
      could reset (or close) a choice the person was in the middle of making. */
   function renderWhSelects() {
     var multi = multiWh(), sig = WHS().map(function (w) { return w.id + "|" + w.name; }).join("\n");
-    [["purWh", "purWhF"], ["saleWh", "saleWhF"], ["wWh", "wWhF"]].forEach(function (x) {
+    [["purWh", "purWhF"], ["saleWh", "saleWhF"], ["wWh", "wWhF"], ["uWh", "uWhF"]].forEach(function (x) {
       $(x[1]).hidden = !multi;
       var sel = $(x[0]);
       if (sel.dataset.sig === sig) return;
@@ -5956,7 +6135,7 @@ document.documentElement.lang = "ar";
   });
 
   /* ---------- boot ---------- */
-  ["date", "purDate", "wDate", "saleDate", "fDate", "colDate", "xfDate", "bDate", "bcDate", "asDate"].forEach(function (id) { $(id).value = todayISO(); });
+  ["date", "purDate", "wDate", "saleDate", "fDate", "colDate", "xfDate", "bDate", "bcDate", "asDate", "uDate"].forEach(function (id) { $(id).value = todayISO(); });
   CCATS.forEach(function (c) { $("cCat").appendChild(h("option", { value: c, text: c })); });
   FCATS.forEach(function (c) { $("fCat").appendChild(h("option", { value: c, text: c })); $("vCatIn").appendChild(h("option", { value: c, text: c })); });
   UNITS.forEach(function (u) { $("purUnit").appendChild(h("option", { value: u, text: u })); });
