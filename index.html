@@ -646,11 +646,7 @@ header.top .mini { margin-inline-start: auto; }
   <div class="view" id="v_stock" hidden>
     <section class="tiles" id="sTiles" aria-label="ملخص المخزن"></section>
     <div class="tabs" id="sTabs" role="group" aria-label="عرض حسب المخزن" hidden></div>
-    <section class="card" aria-labelledby="mg1">
-      <h2 id="mg1">دمج المكرر</h2>
-      <p class="msg" id="mgMsg" role="status"></p>
-      <div class="trlist" id="mgList"></div>
-    </section>
+    
     <section class="card" aria-labelledby="sh1">
       <h2 id="sh1">الخامات</h2>
       <p class="hint">تزيد الكميات تلقائيًا من المشتريات، وتنقص من الإنتاج والهالك.</p>
@@ -1385,13 +1381,21 @@ document.documentElement.lang = "ar";
     render();
     return data.id;
   }
+  function sameVal(a, b) {
+    if (a === b) return true;
+    if (typeof a === "number" && typeof b === "number") return isNaN(a) && isNaN(b);
+    if (b !== b) return a === null;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+    var ka = Object.keys(a), kb = Object.keys(b).filter(function (k) { return b[k] !== undefined; });
+    return ka.length === kb.length && kb.every(function (k) { return Object.prototype.hasOwnProperty.call(a, k) && sameVal(a[k], b[k]); });
+  }
   async function patch(d, fields) {
     if (col) {
       var ref = col.doc(d.id);
       for (var a = 0; a < 3; a++) {
         await ref.update(fields);
         var s = await ref.get(), cur = s.exists ? s.data() : null;
-        if (cur && Object.keys(fields).every(function (k) { return JSON.stringify(cur[k]) === JSON.stringify(fields[k]); })) return;
+        if (cur && Object.keys(fields).every(function (k) { return sameVal(cur[k], fields[k]); })) return;
       }
       throw biz("لم يتأكد حفظ التعديل على «" + (d.name || d.party || "سجل") + "». راجع الأرصدة قبل إعادة المحاولة.");
     }
@@ -1838,10 +1842,11 @@ document.documentElement.lang = "ar";
   /* opens the phone's share sheet with the backup file so it can be sent to Drive (must run straight from a tap).
      If the phone refuses, the reason is shown beside the button and the file is prepared as a normal download instead. */
   async function shareBackup() {
-    var json = backupJson(), name = backupName(), pick = null, code = "";
+    var json = backupJson(), name = backupName().replace(/\.json$/, ".txt"), pick = null, code = "";
     try {
-      var f1 = new File([json], name, { type: "application/json" }), f2 = new File([json], name + ".txt", { type: "text/plain" });
-      if (canShareFiles()) pick = navigator.canShare({ files: [f1] }) ? f1 : (navigator.canShare({ files: [f2] }) ? f2 : null);
+      /* the phone's browser refuses to share .json files, so the same content is shared as a plain text file (import accepts it) */
+      var f = new File([json], name, { type: "text/plain" });
+      if (canShareFiles() && navigator.canShare({ files: [f] })) pick = f;
     } catch (e) { pick = null; code = (e && e.name) || ""; }
     if (!pick) { await exportJson("هذا الجهاز لا يقبل الإرسال المباشر إلى Drive" + (code ? " (" + code + ")" : "") + "، فجهّزت لك الملف للتنزيل بدلًا من ذلك."); return; }
     try { await navigator.share({ files: [pick], title: "نسخة احتياطية - مؤسسة قوافل تغلب" }); say("bkMsg", "تمت المشاركة. تأكد أنك اخترت Drive وأن الملف ظهر هناك.", false); markBackup(); }
@@ -6791,7 +6796,7 @@ document.documentElement.lang = "ar";
     VIEWS.forEach(function (v) { $("v_" + v[0]).hidden = state.view !== v[0]; });
     if (state.view === "treasury") renderTreasury();
     else if (state.view === "purchases") renderPurchases();
-    else if (state.view === "stock") { renderStock(); renderMerge(); }
+    else if (state.view === "stock") { renderStock(); }
     else if (state.view === "production") { renderProduction(); renderClasses(); }
     else if (state.view === "waste") renderWaste();
     else if (state.view === "profit") renderProfit();
