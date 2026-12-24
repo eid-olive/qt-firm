@@ -627,12 +627,28 @@ header.top .mini { margin-inline-start: auto; }
           <datalist id="pxNames"><option value="نقل"><option value="تحليل"><option value="شحن"><option value="تفريغ"><option value="عمولة"><option value="تخزين"></datalist>
           <p class="hint" id="purHint" aria-live="polite"></p>
           <div class="field" id="purWhF" hidden><label for="purWh">تُضاف الكمية إلى مخزن</label><select id="purWh"></select></div>
+          <div class="field"><span class="lab" id="ppayLab">الدفع</span>
+            <div class="seg" role="radiogroup" aria-labelledby="ppayLab">
+              <label><input type="radio" name="ppay" value="full" checked><span>دفعت كله</span></label>
+              <label><input type="radio" name="ppay" value="credit"><span>آجل أو جزء</span></label>
+            </div></div>
+          <div id="purCreditF" hidden>
+            <div class="field"><label for="purSup">اسم المورد</label><input id="purSup" type="text" maxlength="60" list="supNames"></div>
+            <datalist id="supNames"></datalist>
+            <div class="field"><label for="purPaid">دفعت كام دلوقتي؟ (0 لو كله آجل)</label><input id="purPaid" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          </div>
           <button type="submit" class="btn primary">سجّل الشراء</button>
           <p id="purMsg" class="msg" role="status"></p>
         </form>
         <p class="hint">يُخصم الإجمالي من الخزينة مباشرة، وتُضاف الكمية إلى المخزن. تكلفة الوحدة في المخزن تُحسب بمتوسط الأسعار. لتصحيح سعر شراء قديم أو إضافة مصروف عليه (نقل، تحليل…) اضغط «تعديل» في سجل المشتريات.</p>
       </section>
       <div class="card" id="purEditCard" hidden><div id="peBody"></div><p id="peMsg" class="msg" role="status"></p></div>
+      <section class="card" id="supCard" aria-labelledby="ps1" hidden>
+        <h2 id="ps1">فلوس علينا للموردين</h2>
+        <p class="sumline" id="supSum"></p>
+        <div id="supList"></div>
+        <p id="supMsg" class="msg" role="status"></p>
+      </section>
       <section class="card" aria-labelledby="ph2">
         <h2 id="ph2">سجل المشتريات</h2>
         <p class="sumline" id="purSum"></p>
@@ -1782,7 +1798,7 @@ document.documentElement.lang = "ar";
     if (!rows.length) { $("ledgerTbl").textContent = ""; } else {
       tbl($("ledgerTbl"), [["التاريخ"], ["البيان"], ["وارد (ج.م)", "n"], ["صادر (ج.م)", "n"], ["الرصيد (ج.م)", "n"]], rows.map(function (r) {
         var e = r.e, inc = e.type === "income", pend = e.status === "pending";
-        var src = e.source === "purchase" ? "مشتريات" : e.source === "sale" ? "مبيعات" : e.source === "collection" ? "تحصيل" : e.source === "transfer" ? "تحويل" : e.source === "xpay" ? "سداد خامة" : e.source === "xrev" ? "نقل مصروف" : e.source === "gift" ? "هدية" : e.source === "partner" ? "شركاء" : e.source === "advance" ? "مقدم" : "";
+        var src = e.source === "purchase" ? "مشتريات" : e.source === "sale" ? "مبيعات" : e.source === "collection" ? "تحصيل" : e.source === "transfer" ? "تحويل" : e.source === "xpay" ? "سداد خامة" : e.source === "xrev" ? "نقل مصروف" : e.source === "gift" ? "هدية" : e.source === "partner" ? "شركاء" : e.source === "advance" ? "مقدم" : e.source === "supcredit" ? "آجل مورد" : e.source === "suppay" ? "سداد مورد" : "";
         var cell = h("div", null,
           h("div", { class: "party" }, h("span", { text: e.party || "بدون بيان" }), src ? h("span", { class: "tag", text: src }) : null, clsLabel(e) ? h("span", { class: "tag", text: clsLabel(e) }) : null, e.xp && !src ? h("span", { class: "tag", text: "منقول" }) : null, e.sample ? h("span", { class: "tag", text: "مثال" }) : null),
           [e.category, e.note].filter(Boolean).length ? h("div", { class: "meta", text: [e.category, e.note].filter(Boolean).join(" · ") }) : null);
@@ -1791,7 +1807,7 @@ document.documentElement.lang = "ar";
           acts.appendChild(h("span", { class: "pill pending", text: "معلّق" }));
           acts.appendChild(h("button", { type: "button", class: "mini", text: "سجّل أنه تم", onclick: function () { patch(e, { status: "paid" }).catch(function (err) { say("msg", errText(err), true); }); } }));
         }
-        if (src && e.source !== "transfer" && e.source !== "xpay" && e.source !== "xrev" && e.source !== "advance") acts.appendChild(h("span", { class: "meta", text: e.source === "partner" ? "للتراجع: «الشركاء» ← سجل العمليات ← إلغاء آخر عملية" : "يُحذف من صفحة " + (e.source === "collection" || e.source === "gift" ? "المبيعات" : e.source === "partner" ? "الشركاء" : src) }));
+        if (src && e.source !== "transfer" && e.source !== "xpay" && e.source !== "xrev" && e.source !== "advance" && e.source !== "suppay") acts.appendChild(h("span", { class: "meta", text: e.source === "supcredit" ? "يُحذف مع الشراء من «المشتريات»" : e.source === "partner" ? "للتراجع: «الشركاء» ← سجل العمليات ← إلغاء آخر عملية" : "يُحذف من صفحة " + (e.source === "collection" || e.source === "gift" ? "المبيعات" : e.source === "partner" ? "الشركاء" : src) }));
         else acts.appendChild(delBtn(e, "msg"));
         var xpBox = null;
         if (multiAct() && !pend && e.type === "expense" && (e.source || "manual") === "manual" && e.category !== "خامات" && !e.cls && !e.xp && !e.sample && entryAct(e) !== "shared") {
@@ -2151,6 +2167,52 @@ document.documentElement.lang = "ar";
   function purExtras(p) { return Array.isArray(p.extras) ? p.extras : []; }
   function purExtraTotal(p) { return r2(sumBy(purExtras(p), function (x) { return x.amount; })); }
   function purUnitReal(p) { var q = Number(p.qty) || 0; return q > 0 ? r4(((Number(p.total) || 0) + purExtraTotal(p)) / q) : 0; }
+  function supEntries(p, src) { return EA().filter(function (e) { return e.refId === p.id && e.source === src; }); }
+  function supSumOf(p, src) { return r2(sumBy(supEntries(p, src), function (e) { return e.amount; })); }
+  function supOwed(p) { return Math.max(0, r2(supSumOf(p, "supcredit") - supSumOf(p, "suppay"))); }
+  function supOwedAll() { return r2(sumBy(KA("purchase"), supOwed)); }
+  var SUP = {};
+  async function paySupplier(p) {
+    var d = SUP[p.id] || {}, amt = parseFloat(d.amt), date = d.date || todayISO(), left = supOwed(p);
+    if (!(amt > 0) || amt > left + 0.004) { say("supMsg", "اكتب مبلغ أكبر من صفر، وما يزيدش عن الباقي (" + fm(left) + ").", true); return; }
+    if (SUP.busy) return;
+    SUP.busy = true;
+    try {
+      await treasuryEntry("expense", r2(amt), date, "سداد للمورد " + (p.supplier || ""), p.name, "suppay", p.id);
+      delete SUP[p.id]; SUP.busy = false;
+      say("supMsg", "تم تسجيل السداد " + money(amt) + " وخرج من الخزينة. الباقي لـ «" + (p.supplier || "") + "» على الشحنة دي " + money(r2(left - amt)) + ".", false);
+      render();
+    } catch (err) { SUP.busy = false; say("supMsg", errText(err) + " راجع الخزينة قبل إعادة المحاولة.", true); }
+  }
+  function renderSupplier() {
+    var names = {};
+    KA("purchase").forEach(function (p) { if (p.supplier) names[p.supplier] = 1; });
+    var dl = $("supNames"); dl.textContent = "";
+    Object.keys(names).forEach(function (n) { dl.appendChild(h("option", { value: n })); });
+    var list = KA("purchase").filter(function (p) { return supOwed(p) > 0.004; }).sort(function (a, b) { return String(a.supplier).localeCompare(String(b.supplier), "ar") || String(a.date).localeCompare(String(b.date)); });
+    var card = $("supCard"), box = $("supList");
+    card.hidden = !list.length && !$("supMsg").textContent;
+    $("supSum").textContent = list.length ? "إجمالي اللي علينا: " + money(sumBy(list, supOwed)) : "";
+    box.textContent = "";
+    var last = null;
+    list.forEach(function (p) {
+      var who = p.supplier || "مورد";
+      if (who !== last) { last = who; box.appendChild(h("h3", { text: who + " · ليه " + money(sumBy(list.filter(function (x) { return (x.supplier || "مورد") === who; }), supOwed)) })); }
+      var d = SUP[p.id] || (SUP[p.id] = { amt: "", date: todayISO() });
+      var amt = numInput(d.amt), date = h("input", { type: "date" });
+      date.value = d.date; amt.placeholder = "0";
+      amt.addEventListener("input", function () { d.amt = amt.value; });
+      date.addEventListener("change", function () { d.date = date.value; });
+      box.appendChild(h("div", { class: "bline" },
+        h("div", { class: "party", text: p.name + " · " + qf(p.qty) + " " + (p.unit || "") }),
+        h("div", { class: "meta", text: dateLabel(p.date) + " · الإجمالي " + money(p.total) + " · الباقي " + money(supOwed(p)) }),
+        field("دفعت كام؟", amt), field("التاريخ", date),
+        h("div", { class: "btns" }, h("button", { type: "button", class: "btn", text: "سجّل السداد", onclick: function () { paySupplier(p); } }))));
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="ppay"]'), function (r) {
+    r.addEventListener("change", function () { $("purCreditF").hidden = document.querySelector('input[name="ppay"]:checked').value !== "credit"; });
+  });
   function purMainEntry(p) { return EA().filter(function (e) { return e.refId === p.id && e.source === "purchase" && !e.xid; })[0] || null; }
   function purXEntry(p, xid) { return EA().filter(function (e) { return e.refId === p.id && e.source === "purchase" && e.xid === xid; })[0] || null; }
   function spreadCost(m, delta) {
@@ -2170,7 +2232,7 @@ document.documentElement.lang = "ar";
     var P = planPrice(p, price);
     if (P.delta === 0) return { lines: ["هذا هو السعر الحالي، لا يوجد تغيير."], can: false };
     var L = ["الإجمالي الجديد: " + money(P.total) + " (" + (P.delta > 0 ? "زيادة " : "نقص ") + money(Math.abs(P.delta)) + ").",
-      P.delta > 0 ? "سيُخصم من الخزينة " + money(P.delta) + " زيادة." : "سيُرد إلى الخزينة " + money(-P.delta) + "."];
+      supEntries(p, "supcredit").length ? "الفرق يتعدّل على الفلوس اللي للمورد." : P.delta > 0 ? "سيُخصم من الخزينة " + money(P.delta) + " زيادة." : "سيُرد إلى الخزينة " + money(-P.delta) + "."];
     if (!P.m) L.push("الصنف غير موجود في المخزن الآن، فلن تتغير تكلفته. تتغير الخزينة والشراء فقط.");
     else if (!P.sp.ok && P.sp.why === "zero") L.push("لا توجد كمية باقية من «" + P.m.name + "» في المخزن، فلا يوجد ما يتوزع عليه الفرق. تتغير الخزينة والشراء فقط، وتكلفة المبيعات القديمة تبقى كما هي.");
     else if (!P.sp.ok) return { lines: L.concat(["لا يمكن: النقص أكبر من قيمة الباقي من «" + P.m.name + "» في المخزن (" + money(P.sp.value) + ")."]), can: false, bad: true };
@@ -2187,10 +2249,13 @@ document.documentElement.lang = "ar";
     if (!me) throw biz("لم أجد حركة الخزينة الخاصة بهذا الشراء، لذلك لم أعدّل شيئًا.");
     await patch(me, { amount: P.total, note: qf(p.qty) + " " + (p.unit || "") + " × " + fm(price) });
     await patch(p, { unitPrice: r4(price), total: P.total });
+    var cr = supEntries(p, "supcredit")[0];
+    var newOwed = 0;
+    if (cr) { var na = Math.max(supSumOf(p, "suppay"), r2((Number(cr.amount) || 0) + P.delta)); newOwed = r2(na - supSumOf(p, "suppay")); await patch(cr, { amount: na }); }
     var tail = "";
     if (P.sp && P.sp.ok) { await patch(P.m, { unitCost: P.sp.to }); tail = " تكلفة «" + P.m.name + "» صارت " + money(P.sp.to) + " للوحدة بدل " + money(P.sp.from) + "."; }
     else tail = " لم تتغير تكلفة الصنف في المخزن.";
-    return "تم تعديل السعر. الإجمالي " + money(P.total) + (P.delta > 0 ? "، وخُصم من الخزينة " + money(P.delta) + " زيادة." : "، ورجع إلى الخزينة " + money(-P.delta) + ".") + tail;
+    return "تم تعديل السعر. الإجمالي " + money(P.total) + (cr ? "، واتعدّل الباقي للمورد إلى " + money(newOwed) + "." : P.delta > 0 ? "، وخُصم من الخزينة " + money(P.delta) + " زيادة." : "، ورجع إلى الخزينة " + money(-P.delta) + ".") + tail;
   }
   function extraPreview(p, raw) {
     var amt = parseFloat(raw);
@@ -2293,6 +2358,7 @@ document.documentElement.lang = "ar";
     MATS().forEach(function (m) { dl.appendChild(h("option", { value: m.name, "data-sub": m.unit || "" })); });
     var list = K("purchase").sort(newest);
     renderPurEdit();
+    renderSupplier();
     var xsum = sumBy(list, purExtraTotal);
     $("purSum").textContent = list.length ? "إجمالي المشتريات: " + money(sumBy(list, function (p) { return p.total; })) + (xsum > 0 ? " · مصاريف الشحنات: " + money(xsum) : "") : "";
     $("purEmpty").hidden = !state.loaded || list.length > 0;
@@ -2300,6 +2366,7 @@ document.documentElement.lang = "ar";
     tbl($("purTbl"), [["التاريخ"], ["اسم الصنف / المادة"], ["الكمية", "n"], ["سعر الوحدة (ج.م)", "n"], ["الإجمالي (ج.م)", "n"], [""]], list.map(function (p) {
       var nm = h("div", null, h("div", { class: "party", text: p.name }));
       if (multiWh() && p.wh && whById(p.wh)) nm.appendChild(h("div", { class: "meta", text: "في " + whName(p.wh) }));
+      if (supOwed(p) > 0.004) nm.appendChild(h("div", { class: "meta", text: "آجل: باقي " + money(supOwed(p)) + " لـ " + (p.supplier || "") }));
       if (purExtras(p).length) nm.appendChild(h("div", { class: "meta", text: "مصاريف الشحنة " + money(purExtraTotal(p)) + " (" + purExtras(p).map(function (x) { return x.label; }).join("، ") + ") · سعر الوحدة الفعلي " + money(purUnitReal(p)) }));
       var acts = h("div", { class: "cell-acts" }, h("button", { type: "button", class: "mini", text: state.editPur === p.id ? "مفتوح للتعديل" : "تعديل", onclick: function () { state.editPur = p.id; state.peDraft = null; say("peMsg", "", false); render(); try { $("purEditCard").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { /* old browser */ } } }), delBtn(p, "purMsg"));
       return [dateLabel(p.date), nm, qf(p.qty) + " " + (p.unit || ""), fm(p.unitPrice), h("b", { text: fm(p.total) }), acts];
@@ -2316,6 +2383,14 @@ document.documentElement.lang = "ar";
     var xs = purXRead();
     if (xs.err) { say("purMsg", xs.err, true); return; }
     var total = r2(qty * price), m = matByName(name), unit = m ? m.unit : $("purUnit").value, wh = normWh($("purWh").value);
+    var onCredit = document.querySelector('input[name="ppay"]:checked').value === "credit", sup = "", credit = 0;
+    if (onCredit) {
+      sup = $("purSup").value.trim();
+      var paidNow = $("purPaid").value === "" ? 0 : parseFloat($("purPaid").value);
+      if (!sup) { say("purMsg", "اكتب اسم المورد.", true); $("purSup").focus(); return; }
+      if (!(paidNow >= 0 && paidNow < total)) { say("purMsg", "المدفوع لازم يكون من صفر لأقل من الإجمالي (" + fm(total) + "). لو دفعت كله اختر «دفعت كله».", true); $("purPaid").focus(); return; }
+      credit = r2(total - paidNow);
+    }
     try {
       var matId;
       if (m) {
@@ -2331,15 +2406,17 @@ document.documentElement.lang = "ar";
       var prec = { kind: "purchase", date: date, name: name, unit: unit, qty: r3(qty), unitPrice: r4(price), total: total, matId: matId };
       if (wh !== MAIN) prec.wh = wh;
       if (xs.list.length) prec.extras = xs.list;
+      if (onCredit) prec.supplier = sup;
       var pid = await create(prec);
       await treasuryEntry("expense", total, date, "شراء " + name, qf(qty) + " " + unit + " × " + fm(price), "purchase", pid);
+      if (credit > 0) await treasuryEntry("income", credit, date, "آجل من المورد " + sup, name, "supcredit", pid);
       for (var xi = 0; xi < xs.list.length; xi++) {   /* each extra amount leaves the treasury on its own line, linked to this purchase (never an operating expense) */
         var xr = xs.list[xi], xrec = { type: "expense", amount: xr.amount, date: xr.date, party: xr.label + " — " + name, note: "مصروف على شحنة شراء بتاريخ " + dateLabel(date), source: "purchase", refId: pid, xid: xr.id };
         if (state.act !== MAINACT) xrec.act = state.act;
         await create(xrec);
       }
-      $("purName").value = ""; $("purQty").value = ""; $("purPrice").value = ""; $("purWh").value = ""; PX = []; drawPurX(); syncPur();
-      say("purMsg", "تم الشراء: خُصم " + money(total + xs.total) + " من الخزينة" + (xs.total > 0 ? " (منها إضافات " + money(xs.total) + " أُضيفت على تكلفة الصنف)" : "") + " وأُضيفت الكمية إلى " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + ".", false);
+      $("purName").value = ""; $("purQty").value = ""; $("purPrice").value = ""; $("purWh").value = ""; PX = []; drawPurX(); $("purSup").value = ""; $("purPaid").value = ""; document.querySelector('input[name="ppay"][value="full"]').checked = true; $("purCreditF").hidden = true; syncPur();
+      say("purMsg", "تم الشراء: خُصم " + money(r2(total - credit + xs.total)) + " من الخزينة" + (credit > 0 ? "، وباقي " + money(credit) + " آجل لـ «" + sup + "»" : "") + (xs.total > 0 ? " (منها إضافات " + money(xs.total) + " أُضيفت على تكلفة الصنف)" : "") + " وأُضيفت الكمية إلى " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + ".", false);
       $("purName").focus();
     } catch (err) { say("purMsg", errText(err) + " راجع الخزينة والمخزن قبل إعادة المحاولة.", true); }
   });
@@ -6346,8 +6423,8 @@ document.documentElement.lang = "ar";
     EA().forEach(function (e) { if (e.cls === "loan" && (e.source || "manual") === "manual" && e.status !== "pending") loan = r2(loan + (e.type === "income" ? 1 : -1) * (Number(e.amount) || 0)); });
     loan = Math.max(0, loan);
     var adv = r2(sumBy(trAll(), trAdv));
-    var total = r2(parts.cash.total + parts.mats.total + parts.prods.total + parts.assets.total + parts.dues.total + parts.transit.total - loan - adv);
-    return { parts: parts, loan: loan, adv: adv, total: total, warn: warn, aPrice: aPrice, aLost: aLost, assetCount: KA("asset").length };
+    var total = r2(parts.cash.total + parts.mats.total + parts.prods.total + parts.assets.total + parts.dues.total + parts.transit.total - loan - adv - supOwedAll());
+    return { parts: parts, loan: loan, adv: adv, sup: supOwedAll(), total: total, warn: warn, aPrice: aPrice, aLost: aLost, assetCount: KA("asset").length };
   }
   function renderOrgValue(tiles) {
     var V = orgValue(), box = $("valBody"); box.textContent = "";
@@ -6363,6 +6440,7 @@ document.documentElement.lang = "ar";
       if (r[0] === "assets" && V.aLost > 0) c.appendChild(costLine("— ثمن الشراء " + fm(V.aPrice) + " ناقص إهلاك مسجَّل " + fm(V.aLost), "", "sub"));
     });
     if (V.adv > 0) c.appendChild(costLine("ناقص: مقدم عملاء لطلبات لسه في الطريق", "−" + fm(V.adv) + " ج.م", ""));
+    if (V.sup > 0) c.appendChild(costLine("ناقص: فلوس علينا للموردين", "−" + fm(V.sup) + " ج.م", ""));
     if (V.loan > 0) c.appendChild(costLine("ناقص: قروض متبقية على المؤسسة", "−" + fm(V.loan) + " ج.م", ""));
     c.appendChild(costLine("قيمة المؤسسة الآن", signed(V.total) + " ج.م", "total"));
     box.appendChild(c);
