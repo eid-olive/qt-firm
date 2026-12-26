@@ -276,6 +276,7 @@ td.n.strong { font-weight: 700; }
 .kv b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sucard { border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-block: 10px; background: var(--surface); }
 .sucard.done { border-color: var(--accent); }
+#trMsg_ship:not(:empty) { position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 60; background: var(--surface); border: 2px solid var(--accent); border-radius: 8px; padding: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
 .suhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-block-end: 8px; }
 .sugrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .sugrid .full { grid-column: 1 / -1; }
@@ -448,15 +449,10 @@ header.top .mini { margin-inline-start: auto; }
   <div class="view" id="v_ship" hidden>
     <section class="card" aria-labelledby="sh1">
       <h2 id="sh1">شحن و تفريغ</h2>
-      <p class="hint">متابعة طلبات الشحن: الاسم والتليفون والعنوان والطلب والمراحل الأربع. أي بيع تختار له «مع الشحن» يتضاف هنا لوحده. الطلب اللي تضيفه من هنا بإيدك للمتابعة فقط ومالوش علاقة بالحسابات.</p>
+      <p class="hint">كل طلب ليه كارت واحد: المتابعة والفلوس والإلغاء من نفس الكارت. أي بيع تختار له «مع الشحن» أو «محجوز» يتضاف هنا لوحده. الطلب اللي تضيفه من هنا بإيدك للمتابعة فقط ومالوش علاقة بالحسابات.</p>
       <section class="tiles" id="shTiles" aria-label="ملخص الطلبات"></section>
     </section>
-    <section class="card" id="trCard_ship" hidden>
-        <h2>طلبات محجوزة وفي الطريق</h2>
-        <p class="sumline" id="trSum_ship"></p>
-        <p class="msg" id="trMsg_ship" role="status"></p>
-        <div class="trlist" id="trList_ship"></div>
-      </section>
+    <p class="msg" id="trMsg_ship" role="status"></p>
       <section class="card" aria-labelledby="sh2">
       <h2 id="sh2">طلب جديد</h2>
       <form id="shForm" autocomplete="off">
@@ -865,10 +861,10 @@ header.top .mini { margin-inline-start: auto; }
         <p class="hint">يُضاف المبلغ المدفوع كاش إلى الخزينة تلقائيًا، وإن كان المنتج مصنَّعًا من قسم الإنتاج تُخصم القطع من مخزونه الجاهز. الجزء الآجل لا يدخل الخزينة حتى تسجّل تحصيله.</p>
       </section>
       <section class="card" id="trCard_sales" hidden>
-        <h2>طلبات محجوزة وفي الطريق</h2>
+        <h2>طلبات مستنية</h2>
         <p class="sumline" id="trSum_sales"></p>
         <p class="msg" id="trMsg_sales" role="status"></p>
-        <div class="trlist" id="trList_sales"></div>
+        <div class="btns"><button type="button" class="btn" id="trGo">اعرضها في «شحن و تفريغ»</button></div>
       </section>
       <section class="card" aria-labelledby="sa2">
         <h2 id="sa2">سجل المبيعات</h2>
@@ -3036,7 +3032,7 @@ document.documentElement.lang = "ar";
      of the running list: it waits in the «المحصّلة» (archive) filter, where it can be un-ticked again or deleted. */
   var SHIP_STEPS = [["prep", "تم التجهيز"], ["sent", "تم التوريد لشركة الشحن"], ["delivered", "تم التوصيل للعميل"], ["collected", "تم التحصيل من شركة الشحن"]];
   var SHIP_LABEL = { "new": "لسه مش جاهز", ready: "جاهز", sent: "عند شركة الشحن", delivered: "تم التوصيل — مستني التحصيل", done: "تم التحصيل (أرشيف)" };
-  var SHIP_FILTERS = [["open", "كل الجارية"], ["new", "لسه مش جاهز"], ["ready", "جاهز"], ["sent", "عند شركة الشحن"], ["delivered", "تم التوصيل"], ["done", "المحصّلة (الأرشيف)"]];
+  var SHIP_FILTERS = [["open", "كل الجارية"], ["new", "لسه مش جاهز"], ["ready", "جاهز"], ["sent", "عند شركة الشحن"], ["delivered", "تم التوصيل"], ["hold", "محجوز"], ["done", "المحصّلة (الأرشيف)"], ["back", "الملغية"]];
   var SH = { edit: null, filter: "open", q: "", undo: null, timer: 0 };
   function shSteps(r) { return r && r.steps && typeof r.steps === "object" ? r.steps : {}; }
   function shStatus(r) { var st = shSteps(r); return st.collected ? "done" : st.delivered ? "delivered" : st.sent ? "sent" : st.prep ? "ready" : "new"; }
@@ -3050,7 +3046,7 @@ document.documentElement.lang = "ar";
   }
   async function shToggle(r, key) {
     var st = Object.assign({}, shSteps(r)), on = !!st[key];
-    if (key === "collected" && r.transit && trAll().some(function (t) { return t.id === r.transit; })) { say("shListMsg", "الطلب ده مربوط بالحسابات: سجّل التحصيل أو المرتجع من «طلبات محجوزة وفي الطريق» فوق.", true); return; }
+    if (key === "collected" && shLinked(r)) { trPick(shLinked(r), "ship", "collect"); return; }
     st[key] = on ? "" : todayISO();
     try {
       await patch(r, { steps: st });
@@ -3075,18 +3071,92 @@ document.documentElement.lang = "ar";
     $("sh2").textContent = "طلب جديد"; $("shSave").textContent = "أضف الطلب"; $("shCancel").hidden = true;
   }
   function shLinked(r) { return r.transit ? trAll().filter(function (t) { return t.id === r.transit; })[0] || null : null; }
-  async function shDropCard(r) {
-    try { SH.del = null; await remove(r); say("shListMsg", "اتشال الكارت. البيع لسه في «طلبات محجوزة وفي الطريق».", false); renderShip(); }
-    catch (err) { say("shListMsg", errText(err), true); }
+  /* the money side of an open order, inside its card */
+  function shMoney(card, t) {
+    var adv = trAdv(t), d = trDays(t);
+    card.appendChild(h("div", { class: "shrow" }, h("b", { text: "المبلغ: " }), h("span", { text: money(t.total) + (adv > 0 ? " · دفع مقدم " + money(adv) + " · الباقي " + money(r2(t.total - adv)) : "") })));
+    if (!t.hold && d >= TR_LATE) card.appendChild(h("p", { class: "hint err", text: "⚠ الطلب اتأخر (" + d + " يوم). كلّم شركة الشحن." }));
   }
-  async function shCancelOrder(r) {
-    var t = shLinked(r);
-    if (!t || TR.busy) return;
-    var ref = SH.refund;
-    TR.area = "ship"; TR.fee = ""; TR.date = todayISO(); TR.refund = ref;
-    SH.del = null;
-    await trReturn(t);
-    renderShip();
+  /* an open order that has no follow-up card (reserved in the warehouse, or its card was removed before) */
+  function shBare(t) {
+    var card = h("div", { class: "sucard", "data-tr": t.id },
+      h("div", { class: "suhead" }, h("b", { text: t.customer || "بدون اسم" }), h("span", { class: "pill pending", text: t.hold ? "محجوز في المخزن" : "عند شركة الشحن" })));
+    if (t.phone) card.appendChild(h("div", { class: "shrow" }, h("b", { text: "التليفون: " }), h("span", { dir: "ltr", text: t.phone })));
+    card.appendChild(h("div", { class: "shrow" }, h("b", { text: "الطلبات: " }), h("span", { class: "shtext", text: trText(t) })));
+    card.appendChild(h("div", { class: "hint", text: (t.hold ? "اتحجز " : "خرج ") + dateLabel(t.date) }));
+    shMoney(card, t);
+    card.appendChild(trActions(t, "ship"));
+    return card;
+  }
+  /* cancelled orders: nothing is lost, they can be brought back */
+  function trCancelled() { return KA("transit").filter(function (t) { return t.state === "back"; }).sort(function (a, b) { return (b.doneDate || "").localeCompare(a.doneDate || "") || (b.createdAt || 0) - (a.createdAt || 0); }); }
+  function shGone(t) {
+    var card = h("div", { class: "sucard", "data-tr": t.id },
+      h("div", { class: "suhead" }, h("b", { text: t.customer || "بدون اسم" }), h("span", { class: "pill pending", text: "ملغي" })),
+      h("div", { class: "shrow" }, h("b", { text: "الطلبات: " }), h("span", { class: "shtext", text: trText(t) })),
+      h("div", { class: "shrow" }, h("b", { text: "المبلغ: " }), h("span", { text: money(t.total) })),
+      h("div", { class: "hint", text: "طلب يوم " + dateLabel(t.date) + " · اتلغى " + dateLabel(t.doneDate) }));
+    if (TR.restore !== t.id) {
+      card.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "btn", text: "رجّعه", onclick: function () { TR.restore = t.id; renderShip(); } })));
+      return card;
+    }
+    var same = trAll().some(function (x) { return x.customer === t.customer && (x.createdAt || 0) > (t.createdAt || 0); }) ||
+      KA("sale").some(function (x) { return (x.buyer || x.customer) === t.customer && !x.transitId && (x.createdAt || 0) > (t.createdAt || 0); });
+    if (t.customer && same) card.appendChild(h("p", { class: "hint err", text: "⚠ فيه بيع أحدث باسم العميل ده. لو سجّلت الطلب من جديد، متدوسش «أيوه» عشان ميتكررش." }));
+    card.appendChild(h("p", { class: "hint", text: "الطلب هيرجع زي ما كان، والبضاعة هتتخصم من المخزن تاني." + (trRefunds(t).length ? " وسطر «رد مقدم» هيتشال من الخزينة." : "") }));
+    card.appendChild(h("div", { class: "btns" },
+      h("button", { type: "button", class: "btn primary", text: "أيوه، رجّعه", onclick: function () { trRestore(t); } }),
+      h("button", { type: "button", class: "mini", text: "تراجع", onclick: function () { TR.restore = ""; renderShip(); } })));
+    return card;
+  }
+  function trRefunds(t) { return trAdvList(t).filter(function (e) { return e.type === "expense"; }); }
+  async function trRestore(t) {
+    if (TR.busy) return;
+    TR.busy = true;
+    var moved = [];
+    try {
+      var fresh = KA("transit").filter(function (x) { return x.id === t.id; })[0];
+      if (!fresh || fresh.state !== "back") throw biz("الطلب ده مش ملغي دلوقتي.");
+      var need = {}, order = [];
+      function add(item, act, wh, q) {
+        var k = item.id + "|" + normWh(wh);
+        if (!need[k]) { need[k] = { id: item.id, mat: item.kind === "material", act: act, wh: wh, q: 0 }; order.push(k); }
+        need[k].q = r3(need[k].q + q);
+      }
+      fresh.lines.forEach(function (l) {
+        if (Number(l.stockTaken) > 0) { var p = prodById(l.productId); if (!p) throw biz("المنتج «" + l.product + "» مش موجود دلوقتي."); add(p, l.a || MAINACT, l.wh, Number(l.stockTaken)); }
+        (Array.isArray(l.gifts) ? l.gifts : []).forEach(function (g) {
+          if (!(Number(g.qty) > 0)) return;
+          var it = g.k === "m" ? matById(g.id) : prodById(g.id);
+          if (!it) throw biz("«" + g.name + "» مش موجود دلوقتي.");
+          add(it, g.act || actOf(it), g.wh, Number(g.qty));
+        });
+      });
+      function now(n) { return n.mat ? matById(n.id) : prodById(n.id); }
+      order.forEach(function (k) {
+        var n = need[k], it = now(n), have = withAct(n.act, function () { return Number(bucketsOf(it)[normWh(n.wh)]) || 0; });
+        if (have < n.q - 1e-9) throw biz("الموجود من «" + it.name + "» في «" + whName(normWh(n.wh)) + "» مش كفاية (الموجود " + qf(have) + " والمطلوب " + qf(n.q) + "). زوّده أو انقله للمخزن ده وبعدين رجّع الطلب.");
+      });
+      for (var i = 0; i < order.length; i++) {
+        var n = need[order[i]], it = now(n);
+        await patch(it, withAct(n.act, function () { return addAt(it, n.wh, -n.q); }));
+        moved.push(n);
+      }
+      await patch(fresh, { state: "way", doneDate: "" });
+      var left = false, ref = trRefunds(fresh);
+      for (var r = 0; r < ref.length; r++) { try { await remove(ref[r]); } catch (e1) { left = true; } }
+      if (!fresh.hold && !KA("ship").some(function (x) { return x.transit === fresh.id; })) { try { await create(shipRec(fresh.id, fresh.lines, fresh, fresh.date)); } catch (e2) { /* the order still shows as a card without follow-up steps */ } }
+      TR.busy = false; TR.restore = ""; SH.filter = "open";
+      say("trMsg_ship", "رجع طلب «" + (fresh.customer || "") + "» واتخصمت البضاعة من المخزن." + (left ? " ⚠ احذف سطر «رد مقدم» من الخزينة." : ""), false);
+      render();
+    } catch (err) {
+      for (var j = moved.length - 1; j >= 0; j--) {
+        try { var m = moved[j], x = m.mat ? matById(m.id) : prodById(m.id); await patch(x, withAct(m.act, function () { return addAt(x, m.wh, m.q); })); } catch (e3) { /* reported below */ }
+      }
+      TR.busy = false; TR.restore = "";
+      say("trMsg_ship", errText(err), true);
+      renderShip();
+    }
   }
   function shCard(r) {
     var st = shStatus(r), steps = shSteps(r), card = h("div", { class: "sucard" + (st === "done" ? " done" : "") });
@@ -3104,26 +3174,14 @@ document.documentElement.lang = "ar";
         h("span", { class: "bx", text: on ? "✔" : "" }),
         h("span", null, ["أ", "ب", "ت", "ث"][i] + ". " + x[1], on && steps[x[0]] !== true ? h("small", { text: dateLabel(steps[x[0]]) }) : null)));
     });
+    var t = shLinked(r);
+    if (t) { card.setAttribute("data-tr", t.id); shMoney(card, t); }
     card.appendChild(grid);
+    if (t) card.appendChild(trActions(t, "ship"));
     card.appendChild(h("div", { class: "btns" },
       h("button", { type: "button", class: "mini", text: "تعديل", onclick: function () { shEdit(r); } }),
-      shLinked(r) ? h("button", { type: "button", class: "mini danger", text: "حذف", onclick: function () { SH.del = SH.del === r.id ? null : r.id; SH.refund = String(trAdv(shLinked(r)) || ""); renderShip(); } }) : delBtn(r, "shListMsg")));
-    var t = shLinked(r);
-    if (t && SH.del === r.id) {
-      var box = h("div", { class: "tract" }), adv = trAdv(t);
-      box.appendChild(h("p", { class: "hint", text: "الطلب ده مربوط بالحسابات. تحب تعمل إيه؟" }));
-      if (adv > 0) {
-        var rf = numInput(SH.refund); rf.placeholder = "0";
-        rf.addEventListener("input", function () { SH.refund = rf.value; });
-        box.appendChild(field("لو هتلغي الطلب: رجّعت للعميل كام من المقدم (" + money(adv) + ")؟", rf));
-      }
-      box.appendChild(h("div", { class: "btns" },
-        h("button", { type: "button", class: "btn", text: "شيل الكارت بس", onclick: function () { shDropCard(r); } }),
-        h("button", { type: "button", class: "btn", text: "الغِ الطلب كله", onclick: function () { shCancelOrder(r); } }),
-        h("button", { type: "button", class: "mini", text: "تراجع", onclick: function () { SH.del = null; renderShip(); } })));
-      box.appendChild(h("p", { class: "hint", text: "«شيل الكارت بس»: البيع يفضل في «طلبات محجوزة وفي الطريق». «الغِ الطلب كله»: البضاعة ترجع المخزن." }));
-      card.appendChild(box);
-    }
+      shLinked(r) ? null : delBtn(r, "shListMsg")));
+    if (!t && !r.transit) card.appendChild(h("div", { class: "hint", text: "متابعة بس — مفيش فلوس مربوطة بالكارت ده." }));
     return card;
   }
   /* ---------- الشركاء (partners) ----------
@@ -3716,9 +3774,15 @@ document.documentElement.lang = "ar";
     renderTransit("ship");
     var all = shAll(), cnt = { "new": 0, ready: 0, sent: 0, delivered: 0, done: 0 };
     all.forEach(function (r) { cnt[shStatus(r)]++; });
-    var open = all.length - cnt.done;
+    var openT = trAll(), carded = {};
+    all.forEach(function (r) { if (r.transit) carded[r.transit] = 1; });
+    var bare = openT.filter(function (t) { return !carded[t.id]; }), gone = trCancelled();
+    var open = all.length - cnt.done + bare.length;
+    cnt.sent += bare.filter(function (t) { return !t.hold; }).length;
+    cnt.hold = bare.filter(function (t) { return t.hold; }).length;
+    cnt.back = gone.length;
     var t = $("shTiles"); t.textContent = "";
-    tileTo(t, "طلبات جارية", String(open), "", "لم يتم تحصيلها بعد");
+    tileTo(t, "طلبات جارية", String(open), "", "فلوس لسه برا: " + money(sumBy(openT, function (x) { return x.total - trAdv(x); })));
     tileTo(t, "لسه مش جاهزة", String(cnt["new"]), cnt["new"] ? "neg" : "", "");
     tileTo(t, "عند شركة الشحن", String(cnt.sent), "", "");
     tileTo(t, "مستني التحصيل", String(cnt.delivered), "", "تم توصيلها");
@@ -3733,17 +3797,23 @@ document.documentElement.lang = "ar";
       ub.appendChild(h("span", { text: "تم تحصيل «" + ur.name + "» وانتقل إلى الأرشيف." }));
       ub.appendChild(h("button", { type: "button", class: "mini", text: "تراجع", onclick: function () { shToggle(ur, "collected"); } }));
     }
-    var q = SH.q, shown = all.filter(function (r) {
+    var q = SH.q, f = SH.filter;
+    function found(t) { return shMatch({ name: t.customer, phone: t.phone, address: t.address, orders: trText(t), note: "" }, q); }
+    var shown = f === "back" || f === "hold" ? [] : all.filter(function (r) {
       var st = shStatus(r);
-      return (SH.filter === "open" ? st !== "done" : st === SH.filter) && shMatch(r, q);
+      return (f === "open" ? st !== "done" : st === f) && shMatch(r, q);
     });
+    var bareShown = bare.filter(function (t) { return (f === "open" || (f === "hold" && t.hold) || (f === "sent" && !t.hold)) && found(t); });
+    var goneShown = f === "back" ? gone.filter(found) : [];
     var L = $("shList"); L.textContent = "";
+    bareShown.forEach(function (x) { L.appendChild(shBare(x)); });
     shown.forEach(function (r) { L.appendChild(shCard(r)); });
-    var em = $("shEmpty");
-    em.hidden = !state.loaded || shown.length > 0;
+    goneShown.forEach(function (x) { L.appendChild(shGone(x)); });
+    var n = shown.length + bareShown.length + goneShown.length, em = $("shEmpty");
+    em.hidden = !state.loaded || n > 0;
     if (!em.hidden) {
-      var inArch = q && SH.filter !== "done" ? all.filter(function (r) { return shStatus(r) === "done" && shMatch(r, q); }).length : 0;
-      em.textContent = !all.length ? "لا توجد طلبات بعد. أضف أول طلب من الأعلى." : q ? "لا توجد طلبات تطابق البحث هنا." + (inArch ? " يوجد " + inArch + " في «المحصّلة (الأرشيف)»." : "") : "لا توجد طلبات في هذا الفلتر.";
+      var inArch = q && f !== "done" ? all.filter(function (r) { return shStatus(r) === "done" && shMatch(r, q); }).length : 0;
+      em.textContent = !all.length && !bare.length && f !== "back" ? "لا توجد طلبات بعد. أضف أول طلب من الأعلى." : q ? "لا توجد طلبات تطابق البحث هنا." + (inArch ? " يوجد " + inArch + " في «المحصّلة (الأرشيف)»." : "") : "لا توجد طلبات في هذا الفلتر.";
     }
   }
   $("shQ").addEventListener("input", function () { SH.q = $("shQ").value; renderShip(); });
@@ -4335,7 +4405,7 @@ document.documentElement.lang = "ar";
     $("saleCustLab").textContent = mode === "cash" ? "اسم العميل (اختياري في الكاش)" : (mode === "ship" ? "اسم العميل (مطلوب مع الشحن)" : mode === "hold" ? "اسم العميل (مطلوب في الحجز)" : "اسم العميل (مطلوب في الآجل)");
     pb.textContent = ""; pb.hidden = true;
     if (mode === "ship") { pb.appendChild(h("div", { class: "hint", text: "الطلب مع شركة الشحن: البضاعة تتخصم من المخزن، ولا فلوس ولا ربح لحد ما تسجّل التحصيل." })); pb.hidden = false; return; }
-    if (mode === "hold") { pb.appendChild(h("div", { class: "hint", text: "الطلب محجوز: البضاعة تتخصم من المخزن. بعد التسجيل سجّل اللي العميل دفعه من زرار «العميل دفع مقدم» تحت في «طلبات محجوزة وفي الطريق»." })); pb.hidden = false; return; }
+    if (mode === "hold") { pb.appendChild(h("div", { class: "hint", text: "الطلب محجوز: البضاعة تتخصم من المخزن. بعد التسجيل سجّل اللي العميل دفعه من زرار «العميل دفع مقدم» في كارت الطلب في «شحن و تفريغ»." })); pb.hidden = false; return; }
     if (mode === "cash" || !(total > 0)) return;
     var pay = salePay(total);
     if (pay.err) return;
@@ -4540,10 +4610,21 @@ document.documentElement.lang = "ar";
     var discTot = sumBy(list, function (s) { return s.discount; }), commTot = sumBy(list, function (s) { return s.commAmt; });
     var dueTot = sumBy(list, saleDue);
     $("saleSum").textContent = list.length ? "إجمالي المبيعات: " + money(tot) + (discTot > 0 ? " · خصومات: " + money(discTot) : "") + (commTot > 0 ? " · عمولات المسوّقين: " + money(commTot) + " (لا تدخل حسابك)" : "") + (dueTot > 0 ? " · آجل غير محصّل: " + money(dueTot) : "") + (profit ? " · ربح تقديري: " + money(profit) : "") : "";
-    $("saleEmpty").hidden = !state.loaded || list.length > 0;
-    if (!list.length) { $("saleTbl").textContent = ""; return; }
-    tbl($("saleTbl"), [["التاريخ"], ["اسم المنتج"], ["سعر القطعة (ج.م)", "n"], ["عدد القطع", "n"], ["الإجمالي (ج.م)", "n"], [""]], list.map(function (s) {
+    var pend = [];
+    trAll().forEach(function (t) { t.lines.forEach(function (l) { pend.push(Object.assign({}, l, { date: t.date, createdAt: t.createdAt, way: t })); }); });
+    if (pend.length) $("saleSum").textContent += (list.length ? " · " : "") + "لسه ما اتحصّلش (برّه الإجمالي): " + money(sumBy(trAll(), function (t) { return t.total - trAdv(t); }));
+    var rows = pend.sort(newest).concat(list);
+    $("saleEmpty").hidden = !state.loaded || rows.length > 0;
+    if (!rows.length) { $("saleTbl").textContent = ""; return; }
+    tbl($("saleTbl"), [["التاريخ"], ["اسم المنتج"], ["سعر القطعة (ج.م)", "n"], ["عدد القطع", "n"], ["الإجمالي (ج.م)", "n"], [""]], rows.map(function (s) {
       var pd = h("div", { class: "party" }, h("span", { text: s.product }));
+      if (s.way) {
+        var w = s.way;
+        return [dateLabel(s.date), h("div", null, pd,
+          h("div", { class: "meta" }, h("span", { class: "pill pending", text: w.hold ? "محجوز — لسه ما اتسلّمش" : "مع الشحن — لسه ما اتحصّلتش" })),
+          h("div", { class: "meta", text: "العميل: " + (w.customer || "بدون اسم") })), fm(s.price), qf(s.qty), h("b", { text: fm(s.total) }),
+          h("button", { type: "button", class: "mini", text: "اعرض الطلب", onclick: function () { shGo(w.customer); } })];
+      }
       if (s.sellerId) pd.appendChild(h("span", { class: "tag code", text: "🏷 كود خصم" }));
       var cell = h("div", null, pd);
       if (s.discount > 0) cell.appendChild(h("div", { class: "meta", text: "خصم " + money(s.discount) + (s.discType === "percent" ? " (" + qf(s.discValue) + "%)" : "") + " من " + money(s.gross) }));
@@ -4562,7 +4643,7 @@ document.documentElement.lang = "ar";
     }));
     /* a sale made with a marketer's discount code is tinted, so it stands out in the list */
     var saleTrs = $("saleTbl").querySelectorAll("tbody tr");
-    list.forEach(function (x, i) { if (x.sellerId && saleTrs[i]) saleTrs[i].classList.add("codesale"); });
+    rows.forEach(function (x, i) { if (x.sellerId && saleTrs[i]) saleTrs[i].classList.add("codesale"); });
   }
 
   /* ---------- commission sellers: discount codes, messages and statements ---------- */
@@ -4922,15 +5003,16 @@ document.documentElement.lang = "ar";
     } catch (err) { TR.busy = false; say("trMsg_" + TR.area, errText(err) + " راجع المخزن والخزينة قبل إعادة المحاولة.", true); }
   }
   /* the card of one order on the way (used in three pages: `area` keeps their open forms apart) */
+  function trPick(t, area, mode) { say("trMsg_" + area, "", false); TR.id = t.id; TR.area = area; TR.mode = mode; TR.fee = ""; TR.date = todayISO(); TR.refund = String(trAdv(t) || ""); TR.got = String(r2(t.total - trAdv(t))); render(); }
   function trActions(t, area) {
     var box = h("div", { class: "tract" });
     var open = TR.id === t.id && TR.area === area;
-    function pick(mode) { TR.id = t.id; TR.area = area; TR.mode = mode; TR.fee = ""; TR.date = todayISO(); TR.refund = String(trAdv(t) || ""); TR.got = String(r2(t.total - trAdv(t))); render(); }
+    function pick(mode) { trPick(t, area, mode); }
     if (!open) {
       box.appendChild(h("div", { class: "btns" },
         h("button", { type: "button", class: "btn primary", text: t.hold ? "سلّمته للعميل" : "تم التحصيل", onclick: function () { pick("collect"); } }),
         t.hold ? h("button", { type: "button", class: "btn", text: "ابعته مع الشحن", onclick: function () { trSend(Object.assign({ area: area }, t)); } }) : null,
-        h("button", { type: "button", class: "btn", text: t.hold ? "إلغاء الحجز" : "رجع المنتج", onclick: function () { pick("back"); } }),
+        h("button", { type: "button", class: "btn", text: t.hold ? "إلغاء الحجز" : "رجع المنتج / إلغاء", onclick: function () { pick("back"); } }),
         trAdv(t) < t.total - 0.004 ? h("button", { type: "button", class: "btn", text: "العميل دفع مقدم", onclick: function () { pick("adv"); } }) : null));
       return box;
     }
@@ -4950,6 +5032,7 @@ document.documentElement.lang = "ar";
     date.value = TR.date; fee.placeholder = "0";
     fee.addEventListener("input", function () { TR.fee = fee.value; });
     date.addEventListener("change", function () { TR.date = date.value; });
+    if (!col) box.appendChild(h("p", { class: "hint err", text: "متأكد إنك عايز تلغي طلب «" + (t.customer || "بدون اسم") + "» بمبلغ " + money(t.total) + "؟ البضاعة هترجع المخزن." }));
     if (!t.hold) box.appendChild(field(col ? "مصاريف الشحن اللي خصمتها الشركة (ج.م)" : "دفعت كام تكلفة المرتجع؟ (ج.م)", fee));
     else if (col) {
       var gt = numInput(TR.got); gt.placeholder = "0";
@@ -4963,33 +5046,26 @@ document.documentElement.lang = "ar";
     }
     box.appendChild(field("التاريخ", date));
     box.appendChild(h("div", { class: "btns" },
-      h("button", { type: "button", class: "btn primary", text: t.hold ? (col ? "سجّل التسليم" : "أكّد إلغاء الحجز") : col ? "سجّل التحصيل" : "سجّل المرتجع", onclick: function () { if (TR.busy) return; if (col) trCollect(t); else trReturn(t); } }),
-      h("button", { type: "button", class: "mini", text: "إلغاء", onclick: function () { trDone(); render(); } })));
+      h("button", { type: "button", class: "btn primary", text: col ? (t.hold ? "سجّل التسليم" : "سجّل التحصيل") : "أيوه، الغِ الطلب", onclick: function () { if (TR.busy) return; if (col) trCollect(t); else trReturn(t); } }),
+      h("button", { type: "button", class: "mini", text: col ? "إلغاء" : "لأ، رجوع", onclick: function () { trDone(); render(); } })));
     return box;
   }
   function renderTransit(area) {
-    var card = $("trCard_" + area), box = $("trList_" + area), list = trAll().filter(function (t) { return area !== "ship" || !t.hold; });
-    if (!card) return;
-    var msg = $("trMsg_" + area);
+    if (area !== "sales") return;
+    var card = $("trCard_sales"), list = trAll(), msg = $("trMsg_sales");
     card.hidden = !list.length && !msg.textContent;
-    box.textContent = "";
-    $("trSum_" + area).textContent = list.length ? list.length + " طلب · لسه ما اتحصلش " + money(sumBy(list, function (t) { return t.total - trAdv(t); })) : "";
-    list.forEach(function (t) {
-      var d = trDays(t), late = !t.hold && d >= TR_LATE;
-      box.appendChild(h("div", { class: "bline" + (late ? " trlate" : "") },
-        h("div", { class: "party" }, h("b", { text: t.customer || "بدون اسم" }), h("span", { class: "pill " + (late ? "pending" : "paid"), text: (t.hold ? "محجوز · " : "") + (d ? "من " + d + " يوم" : "النهارده") })),
-        h("div", { class: "meta", text: trText(t) + " · " + money(t.total) + (t.hold ? " · اتحجز " : " · خرج ") + dateLabel(t.date) + (t.phone ? " · " + t.phone : "") }),
-        trAdv(t) > 0 ? h("div", { class: "meta", text: "دفع مقدم " + money(trAdv(t)) + " · الباقي " + money(r2(t.total - trAdv(t))) }) : null,
-        late ? h("p", { class: "hint err", text: "⚠ الطلب اتأخر (" + d + " يوم). كلّم شركة الشحن." }) : null,
-        trActions(t, area)));
-    });
+    $("trSum_sales").textContent = list.length ? list.length + " طلب لسه مفتوح · فلوس لسه برا " + money(sumBy(list, function (t) { return t.total - trAdv(t); })) : "";
+    $("trGo").hidden = !list.length;
   }
+  function shGo(q) { state.view = "ship"; state.viewTouched = true; SH.filter = "open"; SH.q = q || ""; $("shQ").value = SH.q; render(); }
+  $("trGo").addEventListener("click", function () { shGo(""); });
+  $("trMsg_ship").addEventListener("click", function () { say("trMsg_ship", "", false); });
   function renderLate() {
     var b = $("lateBanner"), n = trLate().length;
     b.textContent = "";
     if (!n) return;
     b.appendChild(h("div", { class: "banner" }, h("span", { text: "⚠ " + n + (n === 1 ? " طلب شحن اتأخر" : " طلبات شحن اتأخرت") + " أكتر من " + TR_LATE + " أيام." }),
-      h("button", { type: "button", class: "btn", text: "اعرضها", onclick: function () { state.view = "ship"; state.viewTouched = true; render(); } })));
+      h("button", { type: "button", class: "btn", text: "اعرضها", onclick: function () { shGo(""); } })));
   }
 
   /* ---------- marketer orders: the three messages, delivery, commission and collection in one place ---------- */
@@ -5595,7 +5671,7 @@ document.documentElement.lang = "ar";
     $("saleWh").value = "";
     GIFT.sale.list = []; drawGift("sale");
     state.sx = []; drawSaleExtra(); syncSale();
-    var head = hold ? "الطلب اتحجز، وهتلاقيه في «طلبات محجوزة وفي الطريق» (سجّل اللي العميل دفعه من «العميل دفع مقدم»)" : ship ? "الطلب مع شركة الشحن، وهتلاقيه في «طلبات محجوزة وفي الطريق» (مفيش فلوس دخلت لحد التحصيل)" : pay.due > 0
+    var head = hold ? "الطلب اتحجز، وهتلاقيه في «شحن و تفريغ» (سجّل اللي العميل دفعه من «العميل دفع مقدم»)" : ship ? "الطلب مع شركة الشحن، وهتلاقيه في «شحن و تفريغ» (مفيش فلوس دخلت لحد التحصيل)" : pay.due > 0
       ? (pay.paid > 0 ? "أُضيف " + money(pay.paid) + " كاش إلى الخزينة وبقي " + money(pay.due) + " آجلًا على «" + cust + "»" : "بيع آجل بقيمة " + money(T) + " على «" + cust + "» ولم يُضف شيء إلى الخزينة")
       : "أُضيف " + money(T) + " إلى الخزينة";
     var shortL = made.filter(function (m) { return m.taken < m.q - 1e-9; });
@@ -5663,7 +5739,7 @@ document.documentElement.lang = "ar";
       $("saleWh").value = "";   /* ask again for the next sale: no warehouse is ever pre-selected */
       GIFT.sale.list = []; drawGift("sale");   /* add-ons and gifts are chosen again for every sale */
       syncSale();
-      var head = hold ? "الطلب اتحجز، وهتلاقيه في «طلبات محجوزة وفي الطريق» (سجّل اللي العميل دفعه من «العميل دفع مقدم»)" : ship ? "الطلب مع شركة الشحن، وهتلاقيه في «طلبات محجوزة وفي الطريق» (مفيش فلوس دخلت لحد التحصيل)" : pay.due > 0
+      var head = hold ? "الطلب اتحجز، وهتلاقيه في «شحن و تفريغ» (سجّل اللي العميل دفعه من «العميل دفع مقدم»)" : ship ? "الطلب مع شركة الشحن، وهتلاقيه في «شحن و تفريغ» (مفيش فلوس دخلت لحد التحصيل)" : pay.due > 0
         ? (pay.paid > 0 ? "أُضيف " + money(pay.paid) + " كاش إلى الخزينة وبقي " + money(pay.due) + " آجلًا على «" + cust + "»" : "بيع آجل بقيمة " + money(total) + " على «" + cust + "» ولم يُضف شيء إلى الخزينة")
         : "أُضيف " + money(total) + " إلى الخزينة";
       say("saleMsg", "تم البيع: " + head + (disc.type === "seller" ? " بعد خصم العميل وعمولة «" + disc.seller.code + "»" : (disc.amount > 0 ? " بعد خصم " + money(disc.amount) : "")) + (taken > 0 ? " وخُصمت " + qf(taken) + " قطعة من " + (multiWh() ? "«" + whName(swh) + "» (المتبقي فيه " + qf(r3(before - taken)) + ")." : "المخزون الجاهز.") : (p && multiWh() ? " ولم تُخصم أي قطعة من «" + whName(swh) + "» لأنه لا يوجد منها فيه." : ".")) + gnote, false);
