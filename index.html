@@ -626,6 +626,13 @@ header.top .mini { margin-inline-start: auto; }
           <div id="purX"></div>
           <datalist id="pxNames"><option value="نقل"><option value="تحليل"><option value="شحن"><option value="تفريغ"><option value="عمولة"><option value="تخزين"></datalist>
           <p class="hint" id="purHint" aria-live="polite"></p>
+          <div class="field"><span class="lab" id="pwayLab">البضاعة</span>
+            <div class="seg" role="radiogroup" aria-labelledby="pwayLab">
+              <label><input type="radio" name="pway" value="in" checked><span>وصلت</span></label>
+              <label><input type="radio" name="pway" value="supplier"><span>لسه عند المورد</span></label>
+              <label><input type="radio" name="pway" value="ship"><span>في الشحن</span></label>
+            </div></div>
+          <p class="hint" id="pwayHint" hidden>الفلوس اللي دفعتها هتخرج من الخزينة دلوقتي، والبضاعة مش هتدخل المخزن غير لما تدوس «وصلت».</p>
           <div class="field" id="purWhF" hidden><label for="purWh">تُضاف الكمية إلى مخزن</label><select id="purWh"></select></div>
           <div class="field"><span class="lab" id="ppayLab">الدفع</span>
             <div class="seg" role="radiogroup" aria-labelledby="ppayLab">
@@ -641,6 +648,12 @@ header.top .mini { margin-inline-start: auto; }
           <p id="purMsg" class="msg" role="status"></p>
         </form>
         <p class="hint">يُخصم الإجمالي من الخزينة مباشرة، وتُضاف الكمية إلى المخزن. تكلفة الوحدة في المخزن تُحسب بمتوسط الأسعار. لتصحيح سعر شراء قديم أو إضافة مصروف عليه (نقل، تحليل…) اضغط «تعديل» في سجل المشتريات.</p>
+      </section>
+      <section class="card" id="poCard" aria-labelledby="ps2" hidden>
+        <h2 id="ps2">بضاعة لسه موصلتش</h2>
+        <p class="sumline" id="poSum"></p>
+        <div id="poList"></div>
+        <p id="poMsg" class="msg" role="status"></p>
       </section>
       <div class="card" id="purEditCard" hidden><div id="peBody"></div><p id="peMsg" class="msg" role="status"></p></div>
       <section class="card" id="supCard" aria-labelledby="ps1" hidden>
@@ -2171,7 +2184,8 @@ document.documentElement.lang = "ar";
   function supEntries(p, src) { return EA().filter(function (e) { return e.refId === p.id && e.source === src; }); }
   function supSumOf(p, src) { return r2(sumBy(supEntries(p, src), function (e) { return e.amount; })); }
   function supOwed(p) { return Math.max(0, r2(supSumOf(p, "supcredit") - supSumOf(p, "suppay"))); }
-  function supOwedAll() { return r2(sumBy(KA("purchase"), supOwed)); }
+  function supDocs() { return KA("purchase").concat(KA("porder")); }
+  function supOwedAll() { return r2(sumBy(supDocs(), supOwed)); }
   var SUP = {};
   async function paySupplier(p) {
     var d = SUP[p.id] || {}, amt = parseFloat(d.amt), date = d.date || todayISO(), left = supOwed(p);
@@ -2187,10 +2201,10 @@ document.documentElement.lang = "ar";
   }
   function renderSupplier() {
     var names = {};
-    KA("purchase").forEach(function (p) { if (p.supplier) names[p.supplier] = 1; });
+    supDocs().forEach(function (p) { if (p.supplier) names[p.supplier] = 1; });
     var dl = $("supNames"); dl.textContent = "";
     Object.keys(names).forEach(function (n) { dl.appendChild(h("option", { value: n })); });
-    var list = KA("purchase").filter(function (p) { return supOwed(p) > 0.004; }).sort(function (a, b) { return String(a.supplier).localeCompare(String(b.supplier), "ar") || String(a.date).localeCompare(String(b.date)); });
+    var list = supDocs().filter(function (p) { return supOwed(p) > 0.004; }).sort(function (a, b) { return String(a.supplier).localeCompare(String(b.supplier), "ar") || String(a.date).localeCompare(String(b.date)); });
     var card = $("supCard"), box = $("supList");
     card.hidden = !list.length && !$("supMsg").textContent;
     $("supSum").textContent = list.length ? "إجمالي اللي علينا: " + money(sumBy(list, supOwed)) : "";
@@ -2354,7 +2368,118 @@ document.documentElement.lang = "ar";
     xs.appendChild(h("p", { class: "hint", text: "المبلغ يُخصم من الخزينة ويُضاف إلى تكلفة هذه الكمية فقط. لا يُحسب مصروفًا على المشروع كله." }));
     box.appendChild(xs);
   }
+  /* goods bought but not here yet: the money leaves the treasury now (with the same entries as a purchase, linked to the order);
+     stock and unit cost change only when «وصلت» is pressed, and the entries then move to the real purchase. */
+  var PO = { id: "", mode: "", wh: "", date: "", extra: "", back: "", busy: false };
+  function poList() { return KA("porder").sort(newest); }
+  function poEntries(o) { return EA().filter(function (e) { return e.refId === o.id; }); }
+  function poPaid(o) { return r2(sumBy(poEntries(o), function (e) { return e.type === "expense" ? e.amount : -e.amount; })); }
+  function poCost(o) { return r2((Number(o.total) || 0) + purExtraTotal(o)); }
+  function poWay() { var el = document.querySelector('input[name="pway"]:checked'); return el ? el.value : "in"; }
+  function syncPway() { var w = poWay() !== "in"; $("pwayHint").hidden = !w; $("purWhF").style.display = w ? "none" : ""; }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="pway"]'), function (r) { r.addEventListener("change", syncPway); });
+  function poOpen(o, mode) { PO.id = o.id; PO.mode = mode; PO.wh = ""; PO.date = todayISO(); PO.extra = ""; PO.back = String(poPaid(o)); say("poMsg", "", false); renderOrders(); }
+  function poClose() { PO.id = ""; PO.mode = ""; }
+  function renderOrders() {
+    var list = poList(), card = $("poCard"), box = $("poList");
+    card.hidden = !list.length && !$("poMsg").textContent;
+    $("poSum").textContent = list.length ? list.length + " طلب · تكلفتهم " + money(sumBy(list, poCost)) : "";
+    box.textContent = "";
+    list.forEach(function (o) {
+      var owed = supOwed(o), paid = poPaid(o);
+      var c = h("div", { class: "sucard" },
+        h("div", { class: "suhead" }, h("b", { text: o.name + " · " + qf(o.qty) + " " + (o.unit || "") }), h("span", { class: "pill pending", text: o.where === "ship" ? "في الشحن" : "عند المورد" })),
+        h("div", { class: "meta", text: "طلبته " + dateLabel(o.date) + (o.supplier ? " · من " + o.supplier : "") }),
+        h("div", { class: "meta", text: "الإجمالي " + money(o.total) + (purExtraTotal(o) > 0 ? " + مصاريف " + money(purExtraTotal(o)) : "") + " · دفعت " + money(paid) + (owed > 0 ? " · الباقي للمورد " + money(owed) : "") }));
+      if (PO.id !== o.id) {
+        var acts = h("div", { class: "btns" }, h("button", { type: "button", class: "btn primary", text: "وصلت", onclick: function () { poOpen(o, "in"); } }));
+        acts.appendChild(h("button", { type: "button", class: "mini", text: o.where === "ship" ? "رجّعها «عند المورد»" : "بقت في الشحن", onclick: async function () {
+          try { await patch(o, { where: o.where === "ship" ? "supplier" : "ship" }); render(); } catch (e) { say("poMsg", errText(e), true); }
+        } }));
+        acts.appendChild(h("button", { type: "button", class: "mini danger", text: "إلغاء الطلب", onclick: function () { poOpen(o, "cancel"); } }));
+        c.appendChild(acts);
+      } else if (PO.mode === "in") {
+        if (multiWh()) {
+          var sel = h("select", { "aria-label": "المخزن", onchange: function (e) { PO.wh = e.target.value; } });
+          sel.appendChild(h("option", { value: "", text: "— اختر المخزن —" }));
+          WHS().forEach(function (w) { sel.appendChild(h("option", { value: w.id, text: w.name })); });
+          sel.value = PO.wh;
+          c.appendChild(field("وصلت في مخزن", sel));
+        }
+        var dt = h("input", { type: "date", value: PO.date, oninput: function (e) { PO.date = e.target.value; } });
+        var ex = numInput(PO.extra); ex.addEventListener("input", function () { PO.extra = ex.value; });
+        c.appendChild(field("تاريخ الوصول", dt));
+        c.appendChild(field("دفعت نقل أو تفريغ دلوقتي؟ (بيتحمّل على تكلفة البضاعة)", ex));
+        c.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "btn primary", text: "أكّد الوصول", onclick: function () { poArrive(o); } }),
+          h("button", { type: "button", class: "mini", text: "رجوع", onclick: function () { poClose(); renderOrders(); } })));
+      } else {
+        c.appendChild(h("p", { class: "hint err", text: "متأكد إنك عايز تلغي طلب «" + o.name + "»؟" }));
+        if (paid > 0) {
+          var bk = numInput(PO.back); bk.addEventListener("input", function () { PO.back = bk.value; });
+          c.appendChild(field("المورد رجّعلك كام من اللي دفعته (" + fm(paid) + ")؟", bk));
+          c.appendChild(h("p", { class: "hint", text: "لو رجّع أقل، الفرق يتسجّل خسارة في صافي الربح." }));
+        }
+        c.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "btn primary", text: "أيوه، الغِ الطلب", onclick: function () { poCancel(o); } }),
+          h("button", { type: "button", class: "mini", text: "لأ، رجوع", onclick: function () { poClose(); renderOrders(); } })));
+      }
+      box.appendChild(c);
+    });
+  }
+  async function poArrive(o) {
+    if (PO.busy) return;
+    var date = PO.date, extra = String(PO.extra).trim() === "" ? 0 : parseFloat(PO.extra);
+    if (multiWh() && !whById(PO.wh)) { say("poMsg", "اختر المخزن اللي وصلت فيه البضاعة.", true); return; }
+    if (!date) { say("poMsg", "اختر تاريخ الوصول.", true); return; }
+    if (!(extra >= 0)) { say("poMsg", "مصاريف النقل لازم تكون رقم.", true); return; }
+    PO.busy = true;
+    try {
+      var fresh = KA("porder").filter(function (x) { return x.id === o.id; })[0];
+      if (!fresh) throw biz("الطلب ده اتقفل قبل كده.");
+      var wh = normWh(PO.wh), qty = Number(fresh.qty), extras = purExtras(fresh).slice(), newX = null;
+      if (extra > 0) { newX = { id: "x" + Date.now().toString(36), label: "نقل", amount: r2(extra), date: date }; extras.push(newX); }
+      var xsum = r2(sumBy(extras, function (x) { return x.amount; }));
+      var m = (fresh.matId && matById(fresh.matId)) || matByName(fresh.name), matId;
+      if (m) {
+        var newQty = (Number(m.qty) || 0) + qty;
+        var avg = ((Number(m.qty) || 0) * (Number(m.unitCost) || 0) + Number(fresh.total) + xsum) / newQty;
+        await patch(m, Object.assign(addAt(m, wh, r3(qty)), { unitCost: r4(avg) }));
+        matId = m.id;
+      } else {
+        var mrec = { kind: "material", name: fresh.name, unit: fresh.unit, qty: r3(qty), unitCost: r4((Number(fresh.total) + xsum) / qty), minQty: 0 };
+        if (wh !== MAIN) mrec.locs = [{ q: r3(qty), w: wh }];
+        matId = await create(mrec);
+      }
+      var prec = { kind: "purchase", date: date, name: fresh.name, unit: fresh.unit, qty: r3(qty), unitPrice: fresh.unitPrice, total: fresh.total, matId: matId, ordered: fresh.date };
+      if (wh !== MAIN) prec.wh = wh;
+      if (extras.length) prec.extras = extras;
+      if (fresh.supplier) prec.supplier = fresh.supplier;
+      var pid = await create(prec);
+      var es = poEntries(fresh), owed = supOwed(fresh);
+      for (var i = 0; i < es.length; i++) await patch(es[i], { refId: pid });
+      if (newX) await create({ type: "expense", amount: newX.amount, date: date, party: newX.label + " — " + fresh.name, note: "مصروف على شحنة شراء بتاريخ " + dateLabel(date), source: "purchase", refId: pid, xid: newX.id });
+      await remove(fresh);
+      PO.busy = false; poClose();
+      say("poMsg", "وصلت: اتضاف " + qf(qty) + " " + (fresh.unit || "") + " من «" + fresh.name + "» إلى " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + (owed > 0 ? "، ولسه عليك للمورد " + money(owed) : "") + ".", false);
+      render();
+    } catch (err) { PO.busy = false; say("poMsg", errText(err) + " راجع المخزن والخزينة قبل إعادة المحاولة.", true); render(); }
+  }
+  async function poCancel(o) {
+    if (PO.busy) return;
+    var paid = poPaid(o), back = paid > 0 ? parseFloat(PO.back) : 0;
+    if (paid > 0 && !(back >= 0 && back <= paid + 0.004)) { say("poMsg", "المبلغ اللي رجع لازم يكون من صفر لـ " + fm(paid) + ".", true); return; }
+    PO.busy = true;
+    try {
+      var es = poEntries(o), lost = r2(paid - back);
+      for (var i = 0; i < es.length; i++) await remove(es[i]);
+      await remove(o);
+      if (lost > 0.004) await treasuryEntry("expense", lost, todayISO(), "خسارة طلب ملغي — " + o.name, o.supplier ? "المورد " + o.supplier : "", "manual");
+      PO.busy = false; poClose();
+      say("poMsg", "اتلغى الطلب" + (back > 0 ? " ورجع للخزينة " + money(back) : "") + (lost > 0.004 ? "، و" + money(lost) + " اتسجلت خسارة" : "") + ".", false);
+      render();
+    } catch (err) { PO.busy = false; say("poMsg", errText(err) + " راجع الخزينة قبل إعادة المحاولة.", true); render(); }
+  }
   function renderPurchases() {
+    renderOrders(); syncPway();
     var dl = $("matNames"); dl.textContent = "";
     MATS().forEach(function (m) { dl.appendChild(h("option", { value: m.name, "data-sub": m.unit || "" })); });
     var list = K("purchase").sort(newest);
@@ -2373,6 +2498,11 @@ document.documentElement.lang = "ar";
       return [dateLabel(p.date), nm, qf(p.qty) + " " + (p.unit || ""), fm(p.unitPrice), h("b", { text: fm(p.total) }), acts];
     }));
   }
+  function purReset() {
+    $("purName").value = ""; $("purQty").value = ""; $("purPrice").value = ""; $("purWh").value = ""; PX = []; drawPurX(); $("purSup").value = ""; $("purPaid").value = "";
+    document.querySelector('input[name="ppay"][value="full"]').checked = true; $("purCreditF").hidden = true;
+    document.querySelector('input[name="pway"][value="in"]').checked = true; syncPway(); syncPur();
+  }
   $("purForm").addEventListener("submit", async function (ev) {
     ev.preventDefault(); if (debounce(ev)) return;
     var name = $("purName").value.trim(), qty = parseFloat($("purQty").value), price = parseFloat($("purPrice").value), date = $("purDate").value;
@@ -2380,7 +2510,8 @@ document.documentElement.lang = "ar";
     if (!name) { say("purMsg", "اكتب اسم الصنف.", true); $("purName").focus(); return; }
     if (!(qty > 0)) { say("purMsg", "أدخل كمية أكبر من صفر.", true); $("purQty").focus(); return; }
     if (!(price >= 0)) { say("purMsg", "أدخل سعر الوحدة.", true); $("purPrice").focus(); return; }
-    if (multiWh() && !whById($("purWh").value)) { say("purMsg", "اختر المخزن الذي ستُضاف إليه الكمية.", true); $("purWh").focus(); return; }
+    var way = poWay();
+    if (way === "in" && multiWh() && !whById($("purWh").value)) { say("purMsg", "اختر المخزن الذي ستُضاف إليه الكمية.", true); $("purWh").focus(); return; }
     var xs = purXRead();
     if (xs.err) { say("purMsg", xs.err, true); return; }
     var total = r2(qty * price), m = matByName(name), unit = m ? m.unit : $("purUnit").value, wh = normWh($("purWh").value);
@@ -2391,6 +2522,25 @@ document.documentElement.lang = "ar";
       if (!sup) { say("purMsg", "اكتب اسم المورد.", true); $("purSup").focus(); return; }
       if (!(paidNow >= 0 && paidNow < total)) { say("purMsg", "المدفوع لازم يكون من صفر لأقل من الإجمالي (" + fm(total) + "). لو دفعت كله اختر «دفعت كله».", true); $("purPaid").focus(); return; }
       credit = r2(total - paidNow);
+    }
+    if (way !== "in") {
+      try {
+        var orec = { kind: "porder", date: date, name: name, unit: unit, qty: r3(qty), unitPrice: r4(price), total: total, where: way };
+        if (m) orec.matId = m.id;
+        if (xs.list.length) orec.extras = xs.list;
+        if (onCredit) orec.supplier = sup;
+        var oid = await create(orec);
+        await treasuryEntry("expense", total, date, "شراء " + name, qf(qty) + " " + unit + " × " + fm(price) + " (لسه موصلتش)", "purchase", oid);
+        if (credit > 0) await treasuryEntry("income", credit, date, "آجل من المورد " + sup, name, "supcredit", oid);
+        for (var oi = 0; oi < xs.list.length; oi++) {
+          var ox = xs.list[oi];
+          await create({ type: "expense", amount: ox.amount, date: ox.date, party: ox.label + " — " + name, note: "مصروف على شحنة شراء بتاريخ " + dateLabel(date), source: "purchase", refId: oid, xid: ox.id });
+        }
+        purReset();
+        say("purMsg", "تم تسجيل الطلب: خرج من الخزينة " + money(r2(total - credit + xs.total)) + (credit > 0 ? "، وباقي " + money(credit) + " آجل لـ «" + sup + "»" : "") + ". البضاعة هتدخل المخزن لما تدوس «وصلت».", false);
+        render();
+      } catch (err) { say("purMsg", errText(err) + " راجع الخزينة قبل إعادة المحاولة.", true); }
+      return;
     }
     try {
       var matId;
@@ -2416,7 +2566,7 @@ document.documentElement.lang = "ar";
         if (state.act !== MAINACT) xrec.act = state.act;
         await create(xrec);
       }
-      $("purName").value = ""; $("purQty").value = ""; $("purPrice").value = ""; $("purWh").value = ""; PX = []; drawPurX(); $("purSup").value = ""; $("purPaid").value = ""; document.querySelector('input[name="ppay"][value="full"]').checked = true; $("purCreditF").hidden = true; syncPur();
+      purReset();
       say("purMsg", "تم الشراء: خُصم " + money(r2(total - credit + xs.total)) + " من الخزينة" + (credit > 0 ? "، وباقي " + money(credit) + " آجل لـ «" + sup + "»" : "") + (xs.total > 0 ? " (منها إضافات " + money(xs.total) + " أُضيفت على تكلفة الصنف)" : "") + " وأُضيفت الكمية إلى " + (multiWh() ? "«" + whName(wh) + "»" : "المخزن") + ".", false);
       $("purName").focus();
     } catch (err) { say("purMsg", errText(err) + " راجع الخزينة والمخزن قبل إعادة المحاولة.", true); }
@@ -6531,7 +6681,7 @@ document.documentElement.lang = "ar";
      Display only, nothing is saved. In the partners stage the manager's starting capital is taken from this figure. */
   function orgValue() {
     var parts = {}, warn = { nocost: 0, prodNoCost: 0, neg: 0 };
-    ["cash", "mats", "prods", "assets", "dues", "transit"].forEach(function (k) { parts[k] = { total: 0, by: {} }; });
+    ["cash", "mats", "prods", "assets", "dues", "transit", "coming"].forEach(function (k) { parts[k] = { total: 0, by: {} }; });
     function add(k, scope, v) { scope = MAINACT; var p = parts[k]; p.by[scope] = r2((p.by[scope] || 0) + v); p.total = r2(p.total + v); }
     add("cash", MAINACT, balOf("shared"));
     KA("material").forEach(function (m) {
@@ -6549,11 +6699,12 @@ document.documentElement.lang = "ar";
     var aPrice = r2(sumBy(live, function (a) { return a.price; })), aLost = r2(sumBy(live, asLost));
     KA("sale").forEach(function (x) { add("dues", actOf(x), saleDue(x)); });
     trAll().forEach(function (t) { t.lines.forEach(function (l) { add("transit", l.a || MAINACT, trLineCost(l)); }); });
+    KA("porder").forEach(function (o) { add("coming", MAINACT, poCost(o)); });
     var loan = 0;
     EA().forEach(function (e) { if (e.cls === "loan" && (e.source || "manual") === "manual" && e.status !== "pending") loan = r2(loan + (e.type === "income" ? 1 : -1) * (Number(e.amount) || 0)); });
     loan = Math.max(0, loan);
     var adv = r2(sumBy(trAll(), trAdv));
-    var total = r2(parts.cash.total + parts.mats.total + parts.prods.total + parts.assets.total + parts.dues.total + parts.transit.total - loan - adv - supOwedAll());
+    var total = r2(parts.cash.total + parts.mats.total + parts.prods.total + parts.assets.total + parts.dues.total + parts.transit.total + parts.coming.total - loan - adv - supOwedAll());
     return { parts: parts, loan: loan, adv: adv, sup: supOwedAll(), total: total, warn: warn, aPrice: aPrice, aLost: aLost, assetCount: KA("asset").length };
   }
   function renderOrgValue(tiles) {
@@ -6561,9 +6712,9 @@ document.documentElement.lang = "ar";
     var c = h("div", { class: "cost" });
     function scopeName(k, shared) { return k === "shared" ? shared : actName(k); }
     [["cash", "النقدية في كل الخزائن", "الخزينة العامة"], ["mats", "الخامات (بسعر التكلفة)", ""], ["prods", "المنتجات الجاهزة (بسعر التكلفة)", ""],
-     ["assets", "الأصول (بقيمتها الحالية)", "أصول المؤسسة"], ["dues", "مستحق على العملاء (آجل لم يُحصَّل)", ""], ["transit", "بضاعة محجوزة ومع الشحن (بسعر التكلفة)", ""]].forEach(function (r) {
+     ["assets", "الأصول (بقيمتها الحالية)", "أصول المؤسسة"], ["dues", "مستحق على العملاء (آجل لم يُحصَّل)", ""], ["transit", "بضاعة محجوزة ومع الشحن (بسعر التكلفة)", ""], ["coming", "بضاعة اشتريتها ولسه موصلتش", ""]].forEach(function (r) {
       var P = V.parts[r[0]];
-      if (r[0] === "transit" && !P.total) return;
+      if ((r[0] === "transit" || r[0] === "coming") && !P.total) return;
       c.appendChild(costLine(r[1], signed(P.total) + " ج.م", ""));
       var keys = Object.keys(P.by).filter(function (k) { return Math.abs(P.by[k]) > 1e-9; });
       if (keys.length > 1) keys.forEach(function (k) { c.appendChild(costLine("— " + scopeName(k, r[2]), signed(P.by[k]) + " ج.م", "sub")); });
