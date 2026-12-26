@@ -198,8 +198,12 @@ input[readonly] { background: var(--accent-soft); font-weight: 600; }
 .chk input { width: 22px; height: 22px; accent-color: var(--accent); }
 .chk.off { color: var(--muted); cursor: default; }
 .comm { display: grid; gap: 4px; margin-block-start: 4px; }
-#saleTbl tr.codesale td { background: var(--accent-soft); }
-#saleTbl tr.codesale td:first-child { box-shadow: inset -4px 0 0 var(--accent); }
+.sucard.codesale { background: var(--accent-soft); box-shadow: inset -4px 0 0 var(--accent); }
+.sline { display: flex; justify-content: space-between; gap: 10px; margin-block: 6px 0; }
+.sline.stotal { border-top: 1px solid var(--line); padding-top: 6px; }
+.duehead { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; text-align: start; }
+.dueunit { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+#colMsg:not(:empty) { position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 60; background: var(--surface); border: 2px solid var(--accent); border-radius: 8px; padding: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
 .tag.code { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .btn.wa { text-decoration: none; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .msgbox { display: grid; gap: 10px; margin-block-start: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
@@ -861,16 +865,17 @@ header.top .mini { margin-inline-start: auto; }
         <p class="hint">يُضاف المبلغ المدفوع كاش إلى الخزينة تلقائيًا، وإن كان المنتج مصنَّعًا من قسم الإنتاج تُخصم القطع من مخزونه الجاهز. الجزء الآجل لا يدخل الخزينة حتى تسجّل تحصيله.</p>
       </section>
       <section class="card" id="trCard_sales" hidden>
-        <h2>طلبات مستنية</h2>
+        <h2>فلوسك اللي برا</h2>
         <p class="sumline" id="trSum_sales"></p>
         <p class="msg" id="trMsg_sales" role="status"></p>
-        <div class="btns"><button type="button" class="btn" id="trGo">اعرضها في «شحن و تفريغ»</button></div>
+        <div id="trRowShip"><div id="trShipTxt"></div><div class="btns"><button type="button" class="btn" id="trGo">اعرض طلبات الشحن</button></div></div>
+        <div id="trRowDue"><div id="trDueTxt"></div><div class="btns"><button type="button" class="btn" id="trGoDue">اعرض الآجل بالأسماء</button></div></div>
       </section>
       <section class="card" aria-labelledby="sa2">
         <h2 id="sa2">سجل المبيعات</h2>
         <p class="sumline" id="saleSum"></p>
         <div id="saleCopyBox"></div>
-        <div class="tbl-wrap"><table id="saleTbl"></table></div>
+        <div id="saleTbl"></div>
         <p class="empty" id="saleEmpty" hidden>لا توجد مبيعات بعد. سجّل أول بيع من النموذج.</p>
       </section>
       <section class="card" aria-labelledby="sa3">
@@ -885,7 +890,7 @@ header.top .mini { margin-inline-start: auto; }
           <button type="submit" class="btn primary">سجّل التحصيل</button>
         </form>
         <p id="colMsg" class="msg" role="status"></p>
-        <div class="tbl-wrap"><table id="dueTbl"></table></div>
+        <div id="dueTbl"></div>
         <p class="empty" id="dueEmpty" hidden>لا توجد مبالغ آجلة. اختر «آجل» أو «جزء وجزء» عند تسجيل بيع.</p>
       </section>
     </div>
@@ -4610,40 +4615,48 @@ document.documentElement.lang = "ar";
     var discTot = sumBy(list, function (s) { return s.discount; }), commTot = sumBy(list, function (s) { return s.commAmt; });
     var dueTot = sumBy(list, saleDue);
     $("saleSum").textContent = list.length ? "إجمالي المبيعات: " + money(tot) + (discTot > 0 ? " · خصومات: " + money(discTot) : "") + (commTot > 0 ? " · عمولات المسوّقين: " + money(commTot) + " (لا تدخل حسابك)" : "") + (dueTot > 0 ? " · آجل غير محصّل: " + money(dueTot) : "") + (profit ? " · ربح تقديري: " + money(profit) : "") : "";
-    var pend = [];
-    trAll().forEach(function (t) { t.lines.forEach(function (l) { pend.push(Object.assign({}, l, { date: t.date, createdAt: t.createdAt, way: t })); }); });
-    if (pend.length) $("saleSum").textContent += (list.length ? " · " : "") + "لسه ما اتحصّلش (برّه الإجمالي): " + money(sumBy(trAll(), function (t) { return t.total - trAdv(t); }));
-    var rows = pend.sort(newest).concat(list);
-    $("saleEmpty").hidden = !state.loaded || rows.length > 0;
-    if (!rows.length) { $("saleTbl").textContent = ""; return; }
-    tbl($("saleTbl"), [["التاريخ"], ["اسم المنتج"], ["سعر القطعة (ج.م)", "n"], ["عدد القطع", "n"], ["الإجمالي (ج.م)", "n"], [""]], rows.map(function (s) {
-      var pd = h("div", { class: "party" }, h("span", { text: s.product }));
-      if (s.way) {
-        var w = s.way;
-        return [dateLabel(s.date), h("div", null, pd,
-          h("div", { class: "meta" }, h("span", { class: "pill pending", text: w.hold ? "محجوز — لسه ما اتسلّمش" : "مع الشحن — لسه ما اتحصّلتش" })),
-          h("div", { class: "meta", text: "العميل: " + (w.customer || "بدون اسم") })), fm(s.price), qf(s.qty), h("b", { text: fm(s.total) }),
-          h("button", { type: "button", class: "mini", text: "اعرض الطلب", onclick: function () { shGo(w.customer); } })];
-      }
-      if (s.sellerId) pd.appendChild(h("span", { class: "tag code", text: "🏷 كود خصم" }));
-      var cell = h("div", null, pd);
-      if (s.discount > 0) cell.appendChild(h("div", { class: "meta", text: "خصم " + money(s.discount) + (s.discType === "percent" ? " (" + qf(s.discValue) + "%)" : "") + " من " + money(s.gross) }));
-      if (s.unitCost > 0) cell.appendChild(h("div", { class: "meta", text: "ربح تقديري " + money(s.total - s.unitCost * s.qty - (Number(s.giftCost) || 0)) }));
-      var gm = giftMeta(s);
-      if (gm) cell.appendChild(h("div", { class: "meta" }, h("span", { class: "tag", text: giftTagText(s) }), h("span", { text: " " + gm })));
-      var wl = saleWhLabel(s);
-      if (wl) cell.appendChild(h("div", { class: "meta" }, h("span", { class: "tag", text: "المخزن: " + wl })));
-      if (s.paid !== undefined) {
-        var dd = saleDue(s);
-        cell.appendChild(h("div", { class: "meta" }, h("span", { class: "tag", text: "آجل" }), h("span", { text: " " + (s.customer ? "العميل: " + s.customer + " · " : "") + "مدفوع " + money(salePaid(s)) + (dd > 0 ? " · متبقٍ " + money(dd) : (Number(s.wo) > 0 ? " · مشطوب " + money(s.wo) : " · سُدّد بالكامل")) })));
-      }
-      if (s.bundleId) cell.appendChild(h("div", { class: "meta" }, h("span", { class: "tag", text: s.multi ? "بيعة بأكثر من منتج" : "باقة: " + (s.bundleName || "") })));
-      if (s.sellerId) cell.appendChild(commBlock(s));
-      return [dateLabel(s.date), cell, fm(s.price), qf(s.qty), h("b", { text: fm(s.total) }), delBtn(s, "saleMsg")];
-    }));
-    /* a sale made with a marketer's discount code is tinted, so it stands out in the list */
-    var saleTrs = $("saleTbl").querySelectorAll("tbody tr");
-    rows.forEach(function (x, i) { if (x.sellerId && saleTrs[i]) saleTrs[i].classList.add("codesale"); });
+    var pendT = trAll();
+    if (pendT.length) $("saleSum").textContent += (list.length ? " · " : "") + "لسه ما اتحصّلش (برّه الإجمالي): " + money(sumBy(pendT, function (t) { return t.total - trAdv(t); }));
+    var cards = dueUnits(list).map(function (u) { return { date: u.s.date || "", at: u.s.createdAt || 0, u: u }; })
+      .concat(pendT.map(function (t) { return { date: t.date || "", at: t.createdAt || 0, t: t }; }));
+    cards.sort(function (a, b) { return b.date.localeCompare(a.date) || b.at - a.at; });
+    $("saleEmpty").hidden = !state.loaded || cards.length > 0;
+    var box = $("saleTbl"); box.textContent = "";
+    cards.forEach(function (c) { box.appendChild(c.t ? saleCardWay(c.t) : saleCard(c.u)); });
+  }
+  function saleLine(name, qty, price, total) {
+    return h("div", { class: "sline" }, h("span", { text: name + " × " + qf(qty) + (qty > 1 ? " (القطعة " + fm(price) + ")" : "") }), h("b", { text: fm(total) }));
+  }
+  function saleHead(who, date, pill) {
+    return [h("div", { class: "suhead" }, h("b", { text: who }), h("span", { class: "meta", text: dateLabel(date) })), h("div", { class: "meta" }, pill)];
+  }
+  function saleCardWay(w) {
+    var card = h("div", { class: "sucard salecard way" });
+    saleHead(w.customer || "بدون اسم", w.date, h("span", { class: "pill pending", text: w.hold ? "محجوز — لسه ما اتسلّمش" : "مع الشحن — لسه ما اتحصّلتش" })).forEach(function (n) { card.appendChild(n); });
+    w.lines.forEach(function (l) { card.appendChild(saleLine(l.product, l.qty, l.price, l.total)); });
+    card.appendChild(h("div", { class: "sline stotal" }, h("span", { text: "الإجمالي" }), h("b", { text: money(w.total) })));
+    card.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "mini", text: "اعرض الطلب", onclick: function () { shGo(w.customer); } })));
+    return card;
+  }
+  function saleCard(u) {
+    var s = u.s, lines = u.lines, credit = s.paid !== undefined, wo = r2(sumBy(lines, function (x) { return x.wo; }));
+    var status = !credit ? "كاش" : u.due > 0 ? "آجل — الباقي " + money(u.due) + (u.paid > 0 ? " (مدفوع " + money(u.paid) + ")" : "") : wo > 0 ? "آجل — مشطوب " + money(wo) : "آجل — سُدّد بالكامل";
+    var card = h("div", { class: "sucard salecard" + (s.sellerId ? " codesale" : "") });
+    saleHead(s.customer || s.buyer || "بدون اسم", s.date, h("span", { class: "pill" + (u.due > 0 ? " pending" : ""), text: status })).forEach(function (n) { card.appendChild(n); });
+    lines.forEach(function (x) {
+      card.appendChild(saleLine(x.product, x.qty, x.price, x.total));
+      var gm = giftMeta(x), wl = saleWhLabel(x), extra = [];
+      if (x.discount > 0) extra.push("خصم " + money(x.discount) + (x.discType === "percent" ? " (" + qf(x.discValue) + "%)" : "") + " من " + money(x.gross));
+      if (gm) extra.push(giftTagText(x) + ": " + gm);
+      if (wl) extra.push("المخزن: " + wl);
+      if (extra.length) card.appendChild(h("div", { class: "meta", text: extra.join(" · ") }));
+    });
+    card.appendChild(h("div", { class: "sline stotal" }, h("span", { text: "الإجمالي" }), h("b", { text: money(u.total) })));
+    var withCost = lines.filter(function (x) { return x.unitCost > 0; });
+    if (withCost.length) card.appendChild(h("div", { class: "meta", text: "ربح تقديري " + money(sumBy(withCost, function (x) { return x.total - x.unitCost * x.qty - (Number(x.giftCost) || 0); })) }));
+    if (s.sellerId) card.appendChild(commBlock(Object.assign({}, s, { commAmt: r2(sumBy(lines, function (x) { return x.commAmt; })) })));
+    card.appendChild(h("div", { class: "btns" }, delBtn(s, "saleMsg")));
+    return card;
   }
 
   /* ---------- commission sellers: discount codes, messages and statements ---------- */
@@ -5053,13 +5066,24 @@ document.documentElement.lang = "ar";
   function renderTransit(area) {
     if (area !== "sales") return;
     var card = $("trCard_sales"), list = trAll(), msg = $("trMsg_sales");
-    card.hidden = !list.length && !msg.textContent;
-    $("trSum_sales").textContent = list.length ? list.length + " طلب لسه مفتوح · فلوس لسه برا " + money(sumBy(list, function (t) { return t.total - trAdv(t); })) : "";
-    $("trGo").hidden = !list.length;
+    var out = r2(sumBy(list, function (t) { return t.total - trAdv(t); }));
+    var open = creditUnits().filter(function (u) { return u.due > 0; }), owed = r2(sumBy(open, function (u) { return u.due; }));
+    card.hidden = !list.length && !open.length && !msg.textContent;
+    $("trSum_sales").textContent = list.length || open.length ? "الإجمالي: " + money(r2(out + owed)) : "";
+    $("trRowShip").hidden = !list.length; $("trRowDue").hidden = !open.length;
+    $("trShipTxt").textContent = "مع الشحن والمحجوز: " + money(out) + " (" + list.length + " طلب)";
+    $("trDueTxt").textContent = "آجل عند العملاء: " + money(owed) + " (" + dueGroups(open).length + " عميل)";
+  }
+  function shShowDues() {
+    var c = $("sa3").parentNode; c.classList.remove("collapsed"); $("sa3").setAttribute("aria-expanded", "true");
+    var o = DUE.open && $("dueTbl").querySelector('[aria-expanded="true"]');
+    (o || c).scrollIntoView({ block: o ? "center" : "start" });
   }
   function shGo(q) { state.view = "ship"; state.viewTouched = true; SH.filter = "open"; SH.q = q || ""; $("shQ").value = SH.q; render(); }
   $("trGo").addEventListener("click", function () { shGo(""); });
   $("trMsg_ship").addEventListener("click", function () { say("trMsg_ship", "", false); });
+  $("colMsg").addEventListener("click", function () { say("colMsg", "", false); });
+  $("trGoDue").addEventListener("click", function () { DUE.open = ""; renderDues(); shShowDues(); });
   function renderLate() {
     var b = $("lateBanner"), n = trLate().length;
     b.textContent = "";
@@ -5142,8 +5166,10 @@ document.documentElement.lang = "ar";
       if (o.way) c.appendChild(trActions(o.way, "mkt"));
       else if (o.due > 0) c.appendChild(h("button", { type: "button", class: "btn primary", text: "تحصيل الفلوس", onclick: function () {
         var f = o.lines[0]; switchAct(actOf(f)); state.view = "sales"; render();
-        $("colSale").value = f.bundleId ? "multi:" + f.bundleId : (o.lines.filter(function (x) { return saleDue(x) > 0; })[0] || f).id;
-        state.colSel = null; renderDues(); $("colForm").scrollIntoView({ block: "center" });
+        var uid = f.bundleId ? "multi:" + f.bundleId : (o.lines.filter(function (x) { return saleDue(x) > 0; })[0] || f).id;
+        var u = creditUnits().filter(function (x) { return x.id === uid; })[0];
+        if (u) DUE.open = dueKey(u);
+        renderDues(); shShowDues();
       } }));
       box.appendChild(c);
     });
@@ -5224,39 +5250,67 @@ document.documentElement.lang = "ar";
     return units;
   }
   function creditUnits() { return dueUnits(K("sale").filter(function (s) { return s.paid !== undefined; })); }
+  var DUE = { open: "", paid: false, amt: {}, date: "" };
+  function dueKey(u) { var n = String(u.s.customer || "").trim(); return n ? "n:" + n : "u:" + u.id; }
+  function dueSubmit(u) {
+    var v = DUE.amt[u.id];
+    $("colSale").value = u.id; state.colSel = u.id;
+    $("colAmt").value = v && v.due === u.due ? v.v : String(u.due);
+    $("colDate").value = DUE.date || todayISO();
+    $("colForm").requestSubmit();
+  }
+  function dueUnitBox(u) {
+    var s = u.s, due = u.due, wod = r2(sumBy(u.lines, function (x) { return x.wo; }));
+    var box = h("div", { class: "dueunit" },
+      h("div", { class: "party" }, h("span", { text: "بيع " + dateLabel(s.date) }), due <= 0 ? h("span", { class: "tag", text: wod > 0 ? "مشطوب" : "سُدّد" }) : null, s.sellerId ? h("span", { class: "tag code", text: "🏷 كود " + s.code }) : null),
+      h("div", { class: "meta", text: u.lines.map(function (x) { return x.product + " × " + qf(x.qty); }).join(" + ") }),
+      h("div", { class: "meta", text: (s.sellerId ? "نصيبك " : "الإجمالي ") + money(u.total) + " · مدفوع " + money(u.paid) + (due > 0 ? " · الباقي " + money(due) : "") }));
+    if (due > 0) {
+      var v = DUE.amt[u.id];
+      var amt = h("input", { type: "number", inputmode: "decimal", min: "0", step: "any", value: v && v.due === due ? v.v : String(due), oninput: function (e) { DUE.amt[u.id] = { due: due, v: e.target.value }; } });
+      var date = h("input", { type: "date", value: DUE.date || todayISO(), oninput: function (e) { DUE.date = e.target.value; } });
+      box.appendChild(h("div", { class: "two" }, h("div", { class: "field" }, h("label", { text: "المبلغ المحصّل (ج.م)" }), amt), h("div", { class: "field" }, h("label", { text: "التاريخ" }), date)));
+      box.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "btn primary duego", text: "اتحصّل", onclick: function () { dueSubmit(u); } }), woBtn(u, false)));
+    }
+    if (wod > 0) box.appendChild(h("div", { class: "cell-acts" }, h("span", { class: "meta", text: "دين مشطوب " + money(wod) }), woBtn(u, true)));
+    var ids = {}; u.lines.forEach(function (x) { ids[x.id] = 1; });
+    EA().filter(function (e) { return e.source === "collection" && ids[e.refId]; }).sort(function (a, b) { return (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0); }).forEach(function (e) {
+      box.appendChild(h("div", { class: "cell-acts" }, h("span", { class: "meta", text: "تحصيل " + money(e.amount) + " · " + dateLabel(e.date) + (u.lines.length > 1 ? " · نصيب " + (u.lines.filter(function (x) { return x.id === e.refId; })[0] || {}).product : "") + " — لو غلط:" }), delBtn(e, "colMsg")));
+    });
+    return box;
+  }
+  function dueGroup(key, units, paidSide) {
+    var id = (paidSide ? "p:" : "") + key, isOpen = DUE.open === id;
+    var due = r2(sumBy(units, function (u) { return u.due; }));
+    var card = h("div", { class: "sucard duecard", "data-due": id },
+      h("button", { type: "button", class: "duehead", "aria-expanded": String(isOpen), onclick: function () { DUE.open = isOpen ? "" : id; renderDues(); } },
+        h("b", { text: units[0].s.customer || "بدون اسم" }),
+        h("span", { class: "dueval", text: (paidSide ? "" : money(due) + " ") + (isOpen ? "▲" : "▼") })));
+    if (isOpen) units.forEach(function (u) { card.appendChild(dueUnitBox(u)); });
+    return card;
+  }
+  function dueGroups(units) {
+    var map = {}, order = [];
+    units.forEach(function (u) { var k = dueKey(u); if (!map[k]) { map[k] = []; order.push(k); } map[k].push(u); });
+    return order.map(function (k) { return { key: k, units: map[k] }; });
+  }
   function renderDues() {
     var all = creditUnits();
     var open = all.filter(function (u) { return u.due > 0; }).sort(function (a, b) { return (a.s.date || "").localeCompare(b.s.date || "") || (a.s.createdAt || 0) - (b.s.createdAt || 0); });
-    var done = all.filter(function (u) { return u.due <= 0; }).sort(function (a, b) { return newest(a.s, b.s); }).slice(0, 10);
-    $("dueSum").textContent = open.length ? "المستحق لك عند العملاء: " + money(sumBy(open, function (u) { return u.due; })) + " (" + open.length + " عملية)" : "";
+    var done = all.filter(function (u) { return u.due <= 0; }).sort(function (a, b) { return newest(a.s, b.s); });
+    var groups = dueGroups(open);
+    $("dueSum").textContent = open.length ? "المستحق لك عند العملاء: " + money(sumBy(open, function (u) { return u.due; })) + " (" + groups.length + " عميل). دوس على الاسم." : "";
     $("dueEmpty").hidden = !state.loaded || all.length > 0;
-    $("colForm").hidden = !open.length;
-    var sel = $("colSale"), cur = sel.value;
+    $("colForm").hidden = true;
+    var sel = $("colSale");
     sel.textContent = "";
-    open.forEach(function (u) { sel.appendChild(h("option", { value: u.id, text: (u.s.customer || "بدون اسم") + " — " + (u.lines.length > 1 ? u.text : u.s.product) + " — " + dateLabel(u.s.date) + " (متبقٍ " + fm(u.due) + ")" })); });
-    if (open.some(function (u) { return u.id === cur; })) sel.value = cur;
-    if (open.length && state.colSel !== sel.value) {
-      state.colSel = sel.value;
-      var cs = open.filter(function (u) { return u.id === sel.value; })[0];
-      $("colAmt").value = cs ? cs.due : "";
+    open.forEach(function (u) { sel.appendChild(h("option", { value: u.id, text: u.s.customer || "" })); });
+    var box = $("dueTbl"); box.textContent = "";
+    groups.forEach(function (g) { box.appendChild(dueGroup(g.key, g.units, false)); });
+    if (done.length) {
+      box.appendChild(h("div", { class: "btns" }, h("button", { type: "button", class: "btn", id: "duePaidBtn", text: (DUE.paid ? "إخفاء اللي سدّدوا" : "اللي سدّدوا (" + done.length + ")"), onclick: function () { DUE.paid = !DUE.paid; renderDues(); } })));
+      if (DUE.paid) dueGroups(done.slice(0, 30)).forEach(function (g) { box.appendChild(dueGroup(g.key, g.units, true)); });
     }
-    if (!all.length) { $("dueTbl").textContent = ""; return; }
-    tbl($("dueTbl"), [["العميل / البيع"], ["المتبقي (ج.م)", "n"]], open.concat(done).map(function (u) {
-      var s = u.s, due = u.due;
-      var cell = h("div", null,
-        h("div", { class: "party" }, h("span", { text: s.customer || "بدون اسم" }), due <= 0 ? h("span", { class: "tag", text: u.lines.some(function (x) { return Number(x.wo) > 0; }) ? "مشطوب" : "سُدّد" }) : null, s.sellerId ? h("span", { class: "tag code", text: "🏷 كود " + s.code }) : null, s.bundleId ? h("span", { class: "tag", text: s.multi ? "أكثر من منتج" : "باقة" }) : null),
-        h("div", { class: "meta", text: (u.lines.length > 1 ? u.text : s.product + " × " + qf(s.qty)) + " · " + dateLabel(s.date) }),
-        h("div", { class: "meta", text: (s.sellerId ? "نصيبك " : "الإجمالي ") + money(u.total) + " · مدفوع " + money(u.paid) }));
-      var wod = r2(sumBy(u.lines, function (x) { return x.wo; }));
-      if (wod > 0) cell.appendChild(h("div", { class: "cell-acts" }, h("span", { class: "meta", text: "دين مشطوب " + money(wod) }), woBtn(u, true)));
-      var ids = {}; u.lines.forEach(function (x) { ids[x.id] = 1; });
-      EA().filter(function (e) { return e.source === "collection" && ids[e.refId]; }).sort(function (a, b) { return (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0); }).forEach(function (e) {
-        cell.appendChild(h("div", { class: "cell-acts" }, h("span", { class: "meta", text: "تحصيل " + money(e.amount) + " · " + dateLabel(e.date) }), delBtn(e, "colMsg")));
-      });
-      var right = h("div", null, h("b", { text: fm(due) }));
-      if (due > 0) right.appendChild(h("div", { class: "cell-acts" }, h("button", { type: "button", class: "mini", text: "تحصيل", onclick: function () { sel.value = u.id; state.colSel = null; renderDues(); $("colAmt").focus(); } }), woBtn(u, false)));
-      return [cell, right];
-    }));
   }
   $("colSale").addEventListener("change", function () { state.colSel = null; renderDues(); });
   $("colForm").addEventListener("submit", async function (ev) {
