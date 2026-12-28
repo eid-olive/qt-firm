@@ -165,6 +165,13 @@ input[readonly] { background: var(--accent-soft); font-weight: 600; }
 .cchip { display: grid; justify-items: center; min-width: 76px; min-height: 46px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 16px; cursor: pointer; }
 .cchip small { font-size: 12px; color: var(--muted); }
 .cchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.ordrow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.ordl1 { font-weight: 700; font-size: 17px; margin-top: 10px; }
+.ordl2 { padding-inline-start: 16px; font-weight: 700; }
+.ordl3 { padding-inline-start: 32px; }
+.ordbtn { min-width: 44px; min-height: 40px; }
+.ordbtn:disabled { opacity: .3; cursor: default; }
+.clrow select { min-width: 0; width: 100%; }
 .clrow { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .clrow input { min-width: 0; width: 100%; }
 .bline.trlate { border-color: var(--warn); border-width: 2px; }
@@ -722,10 +729,17 @@ header.top .mini { margin-inline-start: auto; }
     <div class="main">
       <section class="card" aria-labelledby="cl1">
         <h2 id="cl1">تصنيف المنتجات (صنف ← نوع ← حجم)</h2>
-        <p class="hint">بيظهر في البيع بالترتيب ده. لإضافة صنف أو نوع جديد اكتب اسمه واضغط «احفظ». سيب النوع فاضي لو الصنف ملوش أنواع.</p>
+        <p class="hint">بيظهر في البيع بالترتيب ده. اختار الصنف والنوع من القائمة، ولو جديد اختار «＋ صنف جديد» أو «＋ نوع جديد» واكتب اسمه، وبعدين «احفظ».</p>
         <p class="msg" id="clMsg" role="status"></p>
         <datalist id="clCats"></datalist><datalist id="clTypes"></datalist><datalist id="clSizes"></datalist>
         <div class="trlist" id="clList"></div>
+      </section>
+      <section class="card" aria-labelledby="ord1">
+        <h2 id="ord1">ترتيب الظهور في البيع</h2>
+        <p class="hint">الأحجام بتترتب لوحدها من الكبير للصغير. عاوز ترتيب تاني؟ حرّك بالسهمين ▲ ▼.</p>
+        <p class="msg" id="ordMsg" role="status"></p>
+        <div id="ordList"></div>
+        <div><button type="button" class="mini" id="ordReset" hidden>رجّع الترتيب التلقائي</button></div>
       </section>
       <section class="card" aria-labelledby="pr1">
         <h2 id="pr1">منتج جديد</h2>
@@ -4322,6 +4336,104 @@ document.documentElement.lang = "ar";
     return String(p.name || "").replace(SIZE_RE, "").replace(/عسل|نحل/g, "").replace(/\s+/g, " ").trim();
   }
   function uniq(list) { var seen = {}, out = []; list.forEach(function (x) { if (!(x in seen)) { seen[x] = 1; out.push(x); } }); return out; }
+  /* weight of a size label in kilos, only used to order the buttons (0 = unknown) */
+  function sizeKg(s) {
+    var t = String(s || "").replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(/[,٫]/g, ".");
+    if (!t.trim()) return 0;
+    var m = /\d+(\.\d+)?/.exec(t), n = m ? parseFloat(m[0]) : null, small = /مل/.test(t) || (/جرام|جم/.test(t) && !/كيلو|كجم/.test(t));
+    var frac = /ربع/.test(t) ? 0.25 : /(^|\s|و)(نصف|نص)(\s|$)/.test(t) ? 0.5 : 0;
+    if (n === null) n = frac ? (/(كيلو|كجم|لتر)\s*و/.test(t) ? 1 + frac : frac) : (/كيلو|كجم|لتر/.test(t) ? 1 : 0);
+    else { n += frac; if (!small && !/كيلو|كجم|لتر/.test(t) && n >= 10) small = true; }
+    return small ? n / 1000 : n;
+  }
+  /* the saved manual order; when two phones made one each, the latest wins */
+  function sortDoc() { return KA("sort").sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0] || null; }
+  function sortSig() { var d = sortDoc(); return d ? JSON.stringify([d.cats, d.types, d.sizes]) : ""; }
+  function byList(list, saved) {
+    var out = (saved || []).filter(function (x) { return list.indexOf(x) >= 0; });
+    return out.concat(list.filter(function (x) { return out.indexOf(x) < 0; }));
+  }
+  function catsOrdered(prods) { var d = sortDoc(); return byList(uniq(prods.map(pCat)).sort(), d && d.cats); }
+  function typesOrdered(cat, inCat) {
+    var d = sortDoc(), s = d && (d.types || []).filter(function (x) { return x.c === cat; })[0];
+    return byList(uniq(inCat.map(pType)).sort(), s && s.l);
+  }
+  /* products of one category and type: biggest size first, unless they were ordered by hand (a new one slots in by its size) */
+  function sizesOrdered(cat, type, list) {
+    function w(p) { return sizeKg(pSize(p)); }
+    var auto = list.slice().sort(function (a, b) { return w(b) - w(a) || byName(a, b); });
+    var d = sortDoc(), s = d && (d.sizes || []).filter(function (x) { return x.c === cat && x.t === type; })[0];
+    if (!s) return auto;
+    var out = [];
+    s.l.forEach(function (id) { var p = auto.filter(function (x) { return x.id === id; })[0]; if (p) out.push(p); });
+    auto.forEach(function (p) {
+      if (out.indexOf(p) >= 0) return;
+      var i = 0; while (i < out.length && w(out[i]) >= w(p)) i++;
+      out.splice(i, 0, p);
+    });
+    return out;
+  }
+  /* the whole order as it shows now, ready to be changed and saved */
+  function orderNow() {
+    var prods = PRODS(), o = { cats: catsOrdered(prods), types: [], sizes: [] };
+    o.cats.forEach(function (c) {
+      var inCat = prods.filter(function (p) { return pCat(p) === c; }), types = typesOrdered(c, inCat);
+      o.types.push({ c: c, l: types });
+      types.forEach(function (t) { o.sizes.push({ c: c, t: t, l: sizesOrdered(c, t, inCat.filter(function (p) { return pType(p) === t; })).map(function (p) { return p.id; }) }); });
+    });
+    return o;
+  }
+  var ORD = { busy: false };
+  async function saveOrder(change) {
+    if (ORD.busy) return;
+    ORD.busy = true;
+    try {
+      if (change) {
+        var o = orderNow(); change(o); o.at = Date.now();
+        var d = sortDoc();
+        if (d) await patch(d, o); else await create(Object.assign({ kind: "sort" }, o));
+      } else {
+        var all = KA("sort");
+        for (var i = 0; i < all.length; i++) await remove(all[i]);
+      }
+      say("ordMsg", change ? "تم حفظ الترتيب." : "رجع الترتيب التلقائي.", false);
+    } catch (err) { say("ordMsg", errText(err), true); }
+    ORD.busy = false;
+    render();
+  }
+  function renderOrder() {
+    var box = $("ordList"), prods = PRODS();
+    box.textContent = "";
+    $("ordReset").hidden = !sortDoc();
+    if (!prods.length) { box.appendChild(h("p", { class: "hint", text: "لا توجد منتجات بعد." })); return; }
+    var o = orderNow();
+    function line(level, text, list, i, pick) {
+      function arrow(step, sign, label) {
+        var off = i + step < 0 || i + step >= list.length;
+        var b = h("button", { type: "button", class: "mini ordbtn", text: sign, "aria-label": label + " " + text, onclick: function () {
+          saveOrder(function (now) { var l = pick(now), x = l[i]; l[i] = l[i + step]; l[i + step] = x; });
+        } });
+        b.disabled = off;
+        return b;
+      }
+      box.appendChild(h("div", { class: "ordrow ordl" + level }, h("span", { text: text }), arrow(-1, "▲", "طلّع"), arrow(1, "▼", "نزّل")));
+    }
+    o.cats.forEach(function (c, ci) {
+      line(1, c, o.cats, ci, function (n) { return n.cats; });
+      var types = o.types[ci].l, hasTypes = types.some(function (t) { return t; });
+      types.forEach(function (t, ti) {
+        if (hasTypes) line(2, t || "أخرى", types, ti, function (n) { return n.types.filter(function (x) { return x.c === c; })[0].l; });
+        var ids = o.sizes.filter(function (x) { return x.c === c && x.t === t; })[0].l;
+        var items = ids.map(function (id) { return prods.filter(function (p) { return p.id === id; })[0]; }), labels = items.map(pSize);
+        items.forEach(function (p, pi) {
+          var s = pSize(p), dup = !s || labels.filter(function (x) { return x === s; }).length > 1;
+          line(3, dup ? p.name : s, ids, pi, function (n) { return n.sizes.filter(function (x) { return x.c === c && x.t === t; })[0].l; });
+        });
+      });
+    });
+  }
+  $("ordReset").addEventListener("click", function () { saveOrder(null); });
+
   /* `S` remembers what was tapped ({cat, type}); `pid` is the chosen product; onPick(product or null) */
   function catChooser(S, pid, onPick) {
     var prods = PRODS(), box = h("div", { class: "cc" }), cur = prods.filter(function (p) { return p.id === pid; })[0];
@@ -4334,12 +4446,12 @@ document.documentElement.lang = "ar";
       });
       box.appendChild(r);
     }
-    var cats = uniq(prods.map(pCat)).sort();
+    var cats = catsOrdered(prods);
     if (!cats.length) { box.appendChild(h("p", { class: "hint", text: "لا توجد منتجات بعد. أضفها من «الإنتاج»." })); return box; }
     var cat = cats.indexOf(S.cat) >= 0 ? S.cat : (cats.length === 1 ? cats[0] : "");
     row("١. الصنف", cats.map(function (c) { return { text: c, on: c === cat, go: function () { S.cat = c; S.type = null; onPick(null); } }; }));
     if (!cat) return box;
-    var inCat = prods.filter(function (p) { return pCat(p) === cat; }), types = uniq(inCat.map(pType)).sort(), type = "";
+    var inCat = prods.filter(function (p) { return pCat(p) === cat; }), types = typesOrdered(cat, inCat), type = "";
     var hasTypes = types.some(function (t) { return t; });
     if (hasTypes) {
       type = types.indexOf(S.type) >= 0 ? S.type : (types.length === 1 ? types[0] : null);
@@ -4348,7 +4460,7 @@ document.documentElement.lang = "ar";
       inCat = inCat.filter(function (p) { return pType(p) === type; });
     }
     var sizes = inCat.map(pSize);
-    row((hasTypes ? "٣" : "٢") + ". الحجم", inCat.sort(byName).map(function (p) {
+    row((hasTypes ? "٣" : "٢") + ". الحجم", sizesOrdered(cat, type, inCat).map(function (p) {
       var s = pSize(p), dup = !s || sizes.filter(function (x) { return x === s; }).length > 1;
       return { text: dup ? p.name : s, sub: Number(p.sellPrice) > 0 ? fm(p.sellPrice) + " ج" : "", on: p.id === pid, go: function () { onPick(p); } };
     }));
@@ -4358,7 +4470,7 @@ document.documentElement.lang = "ar";
   function drawSalePick() {
     var box = $("salePick"), input = $("saleProduct"), name = input.value.trim(), p = prodByName(name);
     var free = SP.free || (!!name && !p);
-    var sig = [name, free, SP.cat, SP.type, PRODS().map(function (x) { return [x.id, x.name, x.sellPrice, x.cat, x.type, x.size].join(":"); }).join(",")].join("|");
+    var sig = [name, free, SP.cat, SP.type, sortSig(), PRODS().map(function (x) { return [x.id, x.name, x.sellPrice, x.cat, x.type, x.size].join(":"); }).join(",")].join("|");
     input.closest(".field").hidden = !free;
     if (sig === SP.sig) return;
     SP.sig = sig;
@@ -4380,12 +4492,13 @@ document.documentElement.lang = "ar";
     var box = $("clList");
     if (box.contains(document.activeElement)) return;
     box.textContent = "";
-    var prods = PRODS();
-    [["clCats", uniq(prods.map(pCat))], ["clTypes", uniq(prods.map(pType))], ["clSizes", uniq(prods.map(pSize).concat(["1 كيلو", "نصف كيلو", "ربع كيلو"]))]].forEach(function (d) {
+    var prods = PRODS(), allCats = catsOrdered(prods), ordered = [];
+    orderNow().sizes.forEach(function (x) { x.l.forEach(function (id) { ordered.push(prods.filter(function (p) { return p.id === id; })[0]); }); });
+    [["clSizes", uniq(prods.map(pSize).concat(["1 كيلو", "نصف كيلو", "ربع كيلو"]))]].forEach(function (d) {
       var dl = $(d[0]); dl.textContent = "";
       d[1].forEach(function (v) { if (v) dl.appendChild(h("option", { value: v })); });
     });
-    prods.forEach(function (p) {
+    ordered.forEach(function (p) {
       var D = CL[p.id] || { cat: pCat(p), type: pType(p), size: pSize(p) };
       function inp(key, label, list) {
         var i = h("input", { type: "text", maxlength: "40", list: list });
@@ -4393,10 +4506,37 @@ document.documentElement.lang = "ar";
         i.addEventListener("input", function () { D[key] = i.value; CL[p.id] = D; });
         return field(label, i);
       }
+      /* a list of what exists, plus «new» which opens a box for typing it */
+      function pickList(key, flag, label, newText, emptyText, options, changed) {
+        var sel = h("select"), txt = h("input", { type: "text", maxlength: "40", placeholder: newText });
+        function fill() {
+          var opts = options(), isNew = !!D[flag] || (!!D[key] && opts.indexOf(D[key]) < 0);
+          sel.textContent = "";
+          if (emptyText) sel.appendChild(h("option", { value: "", text: emptyText }));
+          opts.forEach(function (v) { sel.appendChild(h("option", { value: "v:" + v, text: v })); });
+          sel.appendChild(h("option", { value: "new", text: "＋ " + newText }));
+          sel.value = isNew ? "new" : D[key] ? "v:" + D[key] : "";
+          txt.hidden = !isNew; txt.value = isNew ? D[key] : "";
+        }
+        sel.addEventListener("change", function () {
+          D[flag] = sel.value === "new"; D[key] = sel.value.indexOf("v:") === 0 ? sel.value.slice(2) : ""; CL[p.id] = D;
+          txt.hidden = !D[flag]; txt.value = ""; if (D[flag]) txt.focus();
+          if (changed) changed();
+        });
+        txt.addEventListener("input", function () { D[key] = txt.value; CL[p.id] = D; });
+        txt.addEventListener("change", function () { if (changed) changed(); });
+        fill();
+        var f = field(label, sel); f.appendChild(txt); f.refill = fill;
+        return f;
+      }
+      var typeF = pickList("type", "newType", "النوع (اختياري)", "نوع جديد", "— من غير نوع —", function () {
+        return uniq(prods.filter(function (x) { return pCat(x) === D.cat; }).map(pType)).filter(function (t) { return t; });
+      });
+      var catF = pickList("cat", "newCat", "الصنف", "صنف جديد", "", function () { return allCats; }, function () { typeF.refill(); });
       var saved = p.cat !== undefined && !CL[p.id];
       box.appendChild(h("div", { class: "bline" },
         h("div", { class: "party" }, h("b", { text: p.name }), saved ? h("span", { class: "pill paid", text: "محفوظ" }) : h("span", { class: "pill pending", text: "اقتراح، لم يُحفظ" })),
-        h("div", { class: "clrow" }, inp("cat", "الصنف", "clCats"), inp("type", "النوع (اختياري)", "clTypes"), inp("size", "الحجم", "clSizes")),
+        h("div", { class: "clrow" }, catF, typeF, inp("size", "الحجم", "clSizes")),
         h("button", { type: "button", class: "mini", text: "احفظ", onclick: async function () {
           var f = { cat: D.cat.trim(), type: D.type.trim(), size: D.size.trim() };
           if (!f.cat) { say("clMsg", "اكتب اسم الصنف.", true); return; }
@@ -7275,7 +7415,7 @@ document.documentElement.lang = "ar";
     if (state.view === "treasury") renderTreasury();
     else if (state.view === "purchases") renderPurchases();
     else if (state.view === "stock") { renderStock(); }
-    else if (state.view === "production") { renderProduction(); renderClasses(); }
+    else if (state.view === "production") { renderProduction(); renderClasses(); renderOrder(); }
     else if (state.view === "waste") renderWaste();
     else if (state.view === "profit") renderProfit();
     else if (state.view === "customers") renderCustomers();
